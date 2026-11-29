@@ -29,12 +29,12 @@ class LocationUsageQueryServiceTest {
 
     @Test
     fun `검색어가 없으면 사용자 조건 없이 조회한다`() {
-        `when`(locationUsageLogRepository.search(null, null, null, pageable))
+        `when`(locationUsageLogRepository.search(null, null, null, null, pageable))
             .thenReturn(PageImpl(emptyList<LocationUsageLog>(), pageable, 0))
 
         service.list(null, null, null, null, pageable)
 
-        verify(locationUsageLogRepository).search(null, null, null, pageable)
+        verify(locationUsageLogRepository).search(null, null, null, null, pageable)
         verifyNoMoreInteractions(locationUsageLogRepository)
     }
 
@@ -43,7 +43,7 @@ class LocationUsageQueryServiceTest {
         `when`(userRepository.findIdsByEmailPattern("%ex1@xxx.com%", searchedUsersPageable))
             .thenReturn(listOf(7L))
         `when`(
-            locationUsageLogRepository.searchByUserIds(
+            locationUsageLogRepository.search(
                 listOf(7L),
                 LocationServiceType.BLOOM_MAP,
                 null,
@@ -55,7 +55,7 @@ class LocationUsageQueryServiceTest {
         service.list("ex1@xxx.com", LocationServiceType.BLOOM_MAP, null, null, pageable)
 
         verify(locationUsageLogRepository)
-            .searchByUserIds(listOf(7L), LocationServiceType.BLOOM_MAP, null, null, pageable)
+            .search(listOf(7L), LocationServiceType.BLOOM_MAP, null, null, pageable)
         verifyNoMoreInteractions(locationUsageLogRepository)
     }
 
@@ -83,7 +83,7 @@ class LocationUsageQueryServiceTest {
 
     @Test
     fun `확인자료에 대상 사용자의 이메일과 닉네임을 채워 준다`() {
-        `when`(locationUsageLogRepository.search(null, null, null, pageable))
+        `when`(locationUsageLogRepository.search(null, null, null, null, pageable))
             .thenReturn(PageImpl(listOf(usageLog(userId = 7L)), pageable, 1))
         `when`(userRepository.findAllById(listOf(7L))).thenReturn(listOf(user(id = 7L, email = "ex1@xxx.com")))
 
@@ -101,7 +101,7 @@ class LocationUsageQueryServiceTest {
 
     @Test
     fun `계정이 남아 있지 않은 기록도 사용자 정보 없이 반환한다`() {
-        `when`(locationUsageLogRepository.search(null, null, null, pageable))
+        `when`(locationUsageLogRepository.search(null, null, null, null, pageable))
             .thenReturn(PageImpl(listOf(usageLog(userId = 99L)), pageable, 1))
         `when`(userRepository.findAllById(listOf(99L))).thenReturn(emptyList())
 
