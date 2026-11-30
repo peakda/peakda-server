@@ -1,5 +1,6 @@
 package com.peakda.server.domain.spot.repository
 
+import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.spot.entity.SpotRecord
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import org.springframework.data.domain.Page
@@ -82,8 +83,32 @@ interface SpotRecordRepository : JpaRepository<SpotRecord, Long> {
     /** 팔로잉 피드 — 지정한 작성자(주로 팔로잉 대상) 목록의 게시된 기록. */
     fun findByUserIdInAndStatus(userIds: Collection<Long>, status: SpotRecordStatus, pageable: Pageable): Page<SpotRecord>
 
-    /** 관심 식물 피드 — 미리 추려둔 기록 id 집합 중 게시된 것. */
-    fun findByIdInAndStatus(ids: Collection<Long>, status: SpotRecordStatus, pageable: Pageable): Page<SpotRecord>
+    /**
+     * 관심 식물 피드 — [categories] 중 하나로 분류된 식물이 태깅된 [status] 기록. [excludedUserIds] 가 작성한 기록은 뺀다.
+     *
+     * 태그는 EXISTS 로 확인해 한 기록에 여러 식물이 태깅돼도 한 번만 나오고, 후보 기록을 앱으로 미리 읽지 않고 DB 에서 바로 페이징한다.
+     * 제외할 작성자가 없으면 [excludedUserIds] 에 빈 컬렉션을 넘기며, 이때는 작성자 조건이 없는 것과 같다.
+     * 정렬은 [pageable] 의 Sort 를 따른다.
+     */
+    @Query(
+        """
+            SELECT r FROM SpotRecord r
+            WHERE r.status = :status
+              AND r.userId NOT IN :excludedUserIds
+              AND EXISTS (
+                  SELECT 1 FROM SpotRecordPlant tag, Plant p
+                  WHERE tag.id.spotRecordId = r.id
+                    AND p.id = tag.id.plantId
+                    AND p.bloomCategory IN :categories
+              )
+        """,
+    )
+    fun findByStatusAndTaggedBloomCategories(
+        @Param("status") status: SpotRecordStatus,
+        @Param("categories") categories: Collection<BloomCategory>,
+        @Param("excludedUserIds") excludedUserIds: Collection<Long>,
+        pageable: Pageable,
+    ): Page<SpotRecord>
 
     /**
      * 여러 스팟의 게시 기록 수를 한 번에 집계한다. 찜 목록 카드의 "방문 기록 N" 표시용.
