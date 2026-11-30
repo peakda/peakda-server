@@ -48,7 +48,7 @@ class SearchServiceTest {
     private val spotThumbnailResolver = mock(SpotThumbnailResolver::class.java)
 
     private val localSpotBloomResolver =
-        LocalSpotBloomResolver(spotRecordPlantRepository, plantRepository, LocalSpotBloomProperties())
+        LocalSpotBloomResolver(spotRecordRepository, spotRecordPlantRepository, plantRepository, LocalSpotBloomProperties())
 
     private val service = SearchService(
         spotRepository,

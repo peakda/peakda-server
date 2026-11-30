@@ -36,8 +36,10 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.test.util.ReflectionTestUtils
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 class SpotPreviewServiceTest {
 
@@ -59,6 +61,7 @@ class SpotPreviewServiceTest {
     )
 
     private val localSpotBloomResolver = LocalSpotBloomResolver(
+        spotRecordRepository,
         spotRecordPlantRepository,
         plantRepository,
         LocalSpotBloomProperties(),
@@ -207,6 +210,8 @@ class SpotPreviewServiceTest {
         val rec2 = record(2L, SPOT_ID, LocalDate.of(2026, 3, 28), BloomStage.PEAK)
         `when`(spotRecordRepository.findBySpotIdInAndStatus(listOf(SPOT_ID), SpotRecordStatus.PUBLISHED))
             .thenReturn(listOf(rec1, rec2))
+        `when`(spotRecordRepository.findBloomObservationsSince(listOf(SPOT_ID), SpotRecordStatus.PUBLISHED, OBSERVED_FROM, CREATED_FROM))
+            .thenReturn(listOf(rec1, rec2))
         `when`(spotRecordPlantRepository.findByIdSpotRecordIdIn(anyList())).thenReturn(
             listOf(
                 SpotRecordPlant(SpotRecordPlantId(1L, 10L)),
@@ -234,6 +239,8 @@ class SpotPreviewServiceTest {
 
         val rec = record(1L, SPOT_ID, LocalDate.of(2026, 3, 28), BloomStage.PEAK)
         `when`(spotRecordRepository.findBySpotIdInAndStatus(listOf(SPOT_ID), SpotRecordStatus.PUBLISHED))
+            .thenReturn(listOf(rec))
+        `when`(spotRecordRepository.findBloomObservationsSince(listOf(SPOT_ID), SpotRecordStatus.PUBLISHED, OBSERVED_FROM, CREATED_FROM))
             .thenReturn(listOf(rec))
         `when`(spotRecordPlantRepository.findByIdSpotRecordIdIn(anyList()))
             .thenReturn(listOf(SpotRecordPlant(SpotRecordPlantId(1L, 10L))))
@@ -377,5 +384,9 @@ class SpotPreviewServiceTest {
         private const val SECOND_SPOT_ID = 200L
         private const val ATTRACTION_ID = 501L
         private const val USER_ID = 7L
+
+        /** 동네 신호 resolver 의 오늘(2026-03-30 KST) 기준 30일 유효 기간 시작일과 작성 시각 경계. */
+        private val OBSERVED_FROM: LocalDate = LocalDate.of(2026, 2, 28)
+        private val CREATED_FROM: Instant = OBSERVED_FROM.atStartOfDay(ZoneOffset.UTC).toInstant()
     }
 }
