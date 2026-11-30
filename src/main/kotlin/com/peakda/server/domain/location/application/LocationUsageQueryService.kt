@@ -33,18 +33,16 @@ class LocationUsageQueryService(
         pageable: Pageable,
     ): Page<LocationUsageLogResponse> {
         val searchKeyword = email?.trim()?.takeIf { it.isNotEmpty() }
-        val usageLogs = if (searchKeyword == null) {
-            locationUsageLogRepository.search(service, from, to, pageable)
-        } else {
-            val userIds = userRepository.findIdsByEmailPattern(
-                emailPattern = "%${escapeLikePattern(searchKeyword)}%",
+        val userIds = searchKeyword?.let {
+            userRepository.findIdsByEmailPattern(
+                emailPattern = "%${escapeLikePattern(it)}%",
                 pageable = SpringPageRequest.of(0, MAX_SEARCHED_USERS),
             )
-            if (userIds.isEmpty()) {
-                return PageImpl(emptyList(), pageable, 0)
-            }
-            locationUsageLogRepository.searchByUserIds(userIds, service, from, to, pageable)
         }
+        if (userIds != null && userIds.isEmpty()) {
+            return PageImpl(emptyList(), pageable, 0)
+        }
+        val usageLogs = locationUsageLogRepository.search(userIds, service, from, to, pageable)
 
         val users = userRepository.findAllById(usageLogs.content.map { it.userId }.distinct())
             .associateBy { requireNotNull(it.id) }

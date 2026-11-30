@@ -168,7 +168,7 @@ class AdminOptionalFilterQueryTest : IntegrationTestSupport() {
     fun `사용자 검색은 검색어와 필터가 모두 비어도 실행된다`() {
         assertThatCode {
             userRepository.findAdminUsers(
-                nicknamePattern = "%",
+                nicknamePattern = null,
                 status = null,
                 role = null,
                 signupChannel = null,

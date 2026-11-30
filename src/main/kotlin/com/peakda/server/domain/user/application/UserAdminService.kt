@@ -36,13 +36,12 @@ class UserAdminService(
             .map(UserAdminResponse::from)
 
     /**
-     * 닉네임 부분일치 LIKE 패턴을 만든다. 검색어가 없으면 `%` 를 돌려 전체를 매칭한다.
-     * 레포지토리에 null 을 넘기면 PostgreSQL 이 파라미터 타입을 정하지 못해 실패하므로 항상 값이 있어야 한다.
+     * 닉네임 부분일치 LIKE 패턴을 만든다. 검색어가 없으면 null 을 돌려 닉네임 조건을 걸지 않는다.
      * 사용자가 넣은 `%`·`_`·`\` 는 와일드카드로 해석되지 않도록 이스케이프한다.
      */
-    private fun nicknamePatternOf(q: String?): String {
+    private fun nicknamePatternOf(q: String?): String? {
         val keyword = q?.trim().orEmpty()
-        if (keyword.isEmpty()) return "%"
+        if (keyword.isEmpty()) return null
         val escaped = keyword
             .replace("""\""", """\\""")
             .replace("%", """\%""")
