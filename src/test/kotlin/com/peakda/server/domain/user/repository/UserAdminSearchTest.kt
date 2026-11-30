@@ -1,5 +1,6 @@
 package com.peakda.server.domain.user.repository
 
+import com.peakda.server.common.persistence.LikePatterns
 import com.peakda.server.common.test.IntegrationTestSupport
 import com.peakda.server.domain.auth.oauth.model.OAuth2LoginType
 import com.peakda.server.domain.user.entity.SignupChannel
@@ -86,12 +87,8 @@ class UserAdminSearchTest : IntegrationTestSupport() {
         pageable: Pageable,
     ) = userRepository.findAdminUsers(patternOf(keyword), status, role, channel, pageable)
 
-    /** UserAdminService 와 같은 방식으로 LIKE 와일드카드를 이스케이프한다. */
-    private fun patternOf(keyword: String?): String? {
-        if (keyword == null) return null
-        val escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        return "%$escaped%"
-    }
+    /** UserAdminService 와 같은 방식으로 LIKE 패턴을 만든다. */
+    private fun patternOf(keyword: String?): String? = keyword?.let(LikePatterns::containing)
 
     private fun saveUser(nickname: String, status: UserStatus, role: UserRole, channel: SignupChannel): User =
         userRepository.saveAndFlush(

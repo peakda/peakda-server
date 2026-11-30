@@ -1,10 +1,9 @@
 package com.peakda.server.infrastructure.scheduler.history
 
+import com.peakda.server.common.persistence.fetchPage
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
-import org.springframework.data.jpa.support.PageableUtils
-import org.springframework.data.support.PageableExecutionUtils
 import java.time.Instant
 
 class SchedulerJobRunSearchImpl(
@@ -23,13 +22,9 @@ class SchedulerJobRunSearchImpl(
             since?.let { run.startedAt.goe(it) },
         ).toTypedArray()
 
-        val query = queryFactory.selectFrom(run).where(*filters).orderBy(run.id.desc())
-        if (pageable.isPaged) {
-            query.offset(PageableUtils.getOffsetAsInteger(pageable).toLong()).limit(pageable.pageSize.toLong())
-        }
-
-        return PageableExecutionUtils.getPage(query.fetch(), pageable) {
-            queryFactory.select(run.id.count()).from(run).where(*filters).fetchOne() ?: 0L
-        }
+        return queryFactory.selectFrom(run).where(*filters).orderBy(run.id.desc())
+            .fetchPage(pageable) {
+                queryFactory.select(run.id.count()).from(run).where(*filters).fetchOne() ?: 0L
+            }
     }
 }
