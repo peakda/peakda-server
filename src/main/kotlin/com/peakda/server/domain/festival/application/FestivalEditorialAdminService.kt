@@ -43,13 +43,8 @@ class FestivalEditorialAdminService(
         today: LocalDate,
         pageable: Pageable,
     ): Page<FestivalAdminSummaryResponse> {
-        val normalizedQuery = query?.trim().orEmpty()
-        val festivals = when {
-            kind == null && normalizedQuery.isBlank() -> festivalRepository.findAllByOrderByIdDesc(pageable)
-            kind == null -> festivalRepository.findByNameContainingIgnoreCaseOrderByIdDesc(normalizedQuery, pageable)
-            normalizedQuery.isBlank() -> festivalRepository.findByKindOrderByIdDesc(kind, pageable)
-            else -> festivalRepository.findByKindAndNameContainingIgnoreCaseOrderByIdDesc(kind, normalizedQuery, pageable)
-        }
+        val nameKeyword = query?.trim()?.takeIf { it.isNotEmpty() }
+        val festivals = festivalRepository.findAdminFestivals(nameKeyword, kind, pageable)
         val festivalIds = festivals.content.map { requireNotNull(it.id) }
         val editorialsByFestivalId = if (festivalIds.isEmpty()) {
             emptyMap()

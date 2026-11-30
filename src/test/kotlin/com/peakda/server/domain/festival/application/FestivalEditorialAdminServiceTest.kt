@@ -53,7 +53,7 @@ class FestivalEditorialAdminServiceTest {
         val pageable = PageRequest.of(0, 10)
         val pinnedAt = Instant.parse("2026-10-27T01:00:00Z")
         val editorial = editorial(EDITORIAL_ID, FestivalEditorialStatus.PUBLISHED, pinnedAt = pinnedAt)
-        `when`(festivalRepository.findByNameContainingIgnoreCaseOrderByIdDesc("해바라기", pageable))
+        `when`(festivalRepository.findAdminFestivals("해바라기", null, pageable))
             .thenReturn(PageImpl(listOf(first, second), pageable, 2))
         `when`(festivalEditorialRepository.findByFestivalIdIn(listOf(FESTIVAL_ID, 102L)))
             .thenReturn(listOf(editorial))
@@ -71,7 +71,7 @@ class FestivalEditorialAdminServiceTest {
     fun `종류를 주면 해당 종류만 조회하고 출처·종류·오늘 기준 단계를 함께 내려준다`() {
         val tree = festival(FESTIVAL_ID, "크리스마스 트리", source = FestivalSource.MANUAL, kind = FestivalKind.TREE)
         val pageable = PageRequest.of(0, 10)
-        `when`(festivalRepository.findByKindOrderByIdDesc(FestivalKind.TREE, pageable))
+        `when`(festivalRepository.findAdminFestivals(null, FestivalKind.TREE, pageable))
             .thenReturn(PageImpl(listOf(tree), pageable, 1))
         `when`(festivalEditorialRepository.findByFestivalIdIn(listOf(FESTIVAL_ID))).thenReturn(emptyList())
 
@@ -87,14 +87,14 @@ class FestivalEditorialAdminServiceTest {
     fun `일출 명소 종류 필터를 저장소에 전달한다`() {
         val sunrise = festival(FESTIVAL_ID, "정동진 일출 명소", source = FestivalSource.MANUAL, kind = FestivalKind.SUNRISE)
         val pageable = PageRequest.of(0, 10)
-        `when`(festivalRepository.findByKindOrderByIdDesc(FestivalKind.SUNRISE, pageable))
+        `when`(festivalRepository.findAdminFestivals(null, FestivalKind.SUNRISE, pageable))
             .thenReturn(PageImpl(listOf(sunrise), pageable, 1))
         `when`(festivalEditorialRepository.findByFestivalIdIn(listOf(FESTIVAL_ID))).thenReturn(emptyList())
 
         val response = service.list(" ", kind = FestivalKind.SUNRISE, today = STARTS_ON, pageable = pageable)
 
         assertThat(response.content.single().kind).isEqualTo(FestivalKind.SUNRISE)
-        verify(festivalRepository).findByKindOrderByIdDesc(FestivalKind.SUNRISE, pageable)
+        verify(festivalRepository).findAdminFestivals(null, FestivalKind.SUNRISE, pageable)
     }
 
     @Test
