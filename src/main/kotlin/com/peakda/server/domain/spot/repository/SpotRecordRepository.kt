@@ -35,6 +35,27 @@ interface SpotRecordRepository : JpaRepository<SpotRecord, Long> {
     fun findBySpotId(spotId: Long, pageable: Pageable): Page<SpotRecord>
     fun findBySpotIdAndStatus(spotId: Long, status: SpotRecordStatus, pageable: Pageable): Page<SpotRecord>
     fun findBySpotIdInAndStatus(spotIds: Collection<Long>, status: SpotRecordStatus): List<SpotRecord>
+
+    /**
+     * 개화 단계가 있고 관측일이 [observedFrom] 이후(포함)인 [status] 기록. 관측일은 방문일이고,
+     * 방문일이 없으면 작성 시각의 UTC 날짜다. 그래서 [createdFrom] 은 [observedFrom] 의 UTC 자정이어야 한다.
+     */
+    @Query(
+        """
+            SELECT r FROM SpotRecord r
+            WHERE r.spotId IN :spotIds
+              AND r.status = :status
+              AND r.bloomStage IS NOT NULL
+              AND (r.visitedDate >= :observedFrom OR (r.visitedDate IS NULL AND r.createdAt >= :createdFrom))
+        """,
+    )
+    fun findBloomObservationsSince(
+        @Param("spotIds") spotIds: Collection<Long>,
+        @Param("status") status: SpotRecordStatus,
+        @Param("observedFrom") observedFrom: LocalDate,
+        @Param("createdFrom") createdFrom: Instant,
+    ): List<SpotRecord>
+
     @Query(
         value = """
             SELECT DISTINCT ON (r.spot_id) r.spot_id AS "spotId", r.bloom_stage AS "bloomStage"

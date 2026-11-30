@@ -150,9 +150,8 @@ class SpotPreviewService(
         val localSpotIds = spots.filter { it.type == SpotType.LOCAL }.mapNotNull { it.id }
         if (localSpotIds.isEmpty()) return emptyMap()
 
-        val records = spotRecordRepository.findBySpotIdInAndStatus(localSpotIds, SpotRecordStatus.PUBLISHED)
         val categorySet = categories.orEmpty().toSet()
-        return localSpotBloomResolver.resolve(records)
+        return localSpotBloomResolver.resolve(localSpotIds)
             .mapValues { (_, signals) ->
                 signals
                     .filter { categorySet.isEmpty() || it.category in categorySet }

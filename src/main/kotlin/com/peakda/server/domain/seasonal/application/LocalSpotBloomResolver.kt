@@ -3,8 +3,10 @@ package com.peakda.server.domain.seasonal.application
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.seasonal.entity.BloomStatus
 import com.peakda.server.domain.spot.entity.SpotRecord
+import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.repository.PlantRepository
 import com.peakda.server.domain.spot.repository.SpotRecordPlantRepository
+import com.peakda.server.domain.spot.repository.SpotRecordRepository
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.LocalDate
@@ -24,12 +26,14 @@ import java.time.temporal.ChronoUnit
  *
  * 관측일이 [LocalSpotBloomProperties.maxAgeDays] 를 넘긴 기록은 아예 신호로 쓰지 않는다. 기록은 그 시점의
  * 관측일 뿐 현재 상태가 아니어서, 봄에 올린 절정 기록을 가을까지 들고 있으면 철 지난 스팟이 계속 절정으로 보인다.
- * 동네형 관측의 유효 기간은 [LocalSpotBloomProperties] 로 관리한다.
+ * 동네형 관측의 유효 기간은 [LocalSpotBloomProperties] 로 관리한다. 유효 기간 밖이거나 개화 단계가 없는 기록은
+ * 조회 조건에서 걸러 앱으로 가져오지 않는다.
  *
  * 지도 핀·핀 프리뷰·검색 뱃지가 같은 규칙을 쓰도록 한 곳에 모은다.
  */
 @Component
 class LocalSpotBloomResolver(
+    private val spotRecordRepository: SpotRecordRepository,
     private val spotRecordPlantRepository: SpotRecordPlantRepository,
     private val plantRepository: PlantRepository,
     private val properties: LocalSpotBloomProperties,
@@ -37,19 +41,27 @@ class LocalSpotBloomResolver(
 ) {
 
     /**
-     * [records] (동네형 스팟들의 게시 기록)를 스팟별 신호 목록으로 환산한다.
+     * 동네형 스팟 [spotIds] 의 유효한 게시 관측 기록을 스팟별 신호 목록으로 환산한다.
      * 목록은 신호를 결정한 기록이 최근일수록 앞이고, 같은 기록 안에서는 카테고리 선언 순이다.
      * 철 지난 기록만 있는 스팟처럼 신호가 하나도 남지 않은 스팟은 결과에서 빠진다.
      */
-    fun resolve(records: List<SpotRecord>): Map<Long, List<LocalBloomSignal>> {
+    fun resolve(spotIds: Collection<Long>): Map<Long, List<LocalBloomSignal>> {
+        if (spotIds.isEmpty()) return emptyMap()
+        val observedFrom = oldestFreshObservationDate() ?: return emptyMap()
+        val records = spotRecordRepository.findBloomObservationsSince(
+            spotIds = spotIds,
+            status = SpotRecordStatus.PUBLISHED,
+            observedFrom = observedFrom,
+            // 방문일이 없으면 작성 시각의 UTC 날짜가 관측일이므로, 그 날짜 경계도 UTC 자정이다.
+            createdFrom = observedFrom.atStartOfDay(ZoneOffset.UTC).toInstant(),
+        )
         if (records.isEmpty()) return emptyMap()
         val categoriesByRecord = categoriesByRecord(records)
         if (categoriesByRecord.isEmpty()) return emptyMap()
 
-        val observedFrom = oldestFreshObservationDate() ?: return emptyMap()
         val latestBySpotCategory = linkedMapOf<Long, LinkedHashMap<BloomCategory, SpotRecord>>()
         records
-            .filter { it.bloomStage != null && !it.observedDate.isBefore(observedFrom) }
+            .filter { it.bloomStage != null }
             .sortedWith(RECENT_FIRST)
             .forEach { record ->
                 val recordId = record.id ?: return@forEach

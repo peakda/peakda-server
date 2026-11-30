@@ -34,8 +34,10 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.test.util.ReflectionTestUtils
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 class SpotBloomMapServiceTest {
 
@@ -49,6 +51,7 @@ class SpotBloomMapServiceTest {
     private val plantRepository = mock(PlantRepository::class.java)
 
     private val localSpotBloomResolver = LocalSpotBloomResolver(
+        spotRecordRepository,
         spotRecordPlantRepository,
         plantRepository,
         LocalSpotBloomProperties(),
@@ -65,7 +68,6 @@ class SpotBloomMapServiceTest {
         bloomBaseDateResolver,
         BloomStatusWindowResolver(BloomStatusWindowProperties()),
         spotRepository,
-        spotRecordRepository,
         localSpotBloomResolver,
         AttractionEligibilityProperties(setOf("12")),
         northPortPinService,
@@ -123,7 +125,7 @@ class SpotBloomMapServiceTest {
         val rec1 = record(1L, SPOT_ID, LocalDate.of(2026, 4, 1), BloomStage.PEAK)
         val rec2 = record(2L, SPOT_ID, LocalDate.of(2026, 3, 20), BloomStage.EARLY)
         val rec3 = record(3L, SPOT_ID, LocalDate.of(2026, 4, 2), BloomStage.LATE)
-        `when`(spotRecordRepository.findBySpotIdInAndStatus(listOf(SPOT_ID), SpotRecordStatus.PUBLISHED))
+        `when`(spotRecordRepository.findBloomObservationsSince(listOf(SPOT_ID), SpotRecordStatus.PUBLISHED, OBSERVED_FROM, CREATED_FROM))
             .thenReturn(listOf(rec1, rec2, rec3))
 
         val cherry = plant(10L, BloomCategory.CHERRY)
@@ -157,17 +159,22 @@ class SpotBloomMapServiceTest {
         val spots = (0L..4L).map { localSpot(SPOT_ID + it, "동네 스팟 $it") }
         `when`(spotRepository.findVisibleInBoundingBox(SpotType.LOCAL, MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG))
             .thenReturn(spots)
+        // 31일 경과한 3/2 기록은 조회 조건(관측일 3/3 이후)에서 빠진다. 경계 자체는 LocalBloomSignalQueryTest 가 DB 로 확인한다.
         val records = listOf(
-            record(1L, SPOT_ID, LocalDate.of(2026, 3, 2), BloomStage.PEAK), // 31일 경과
             record(2L, SPOT_ID + 1, LocalDate.of(2026, 3, 3), BloomStage.PEAK), // 30일 경과
             record(3L, SPOT_ID + 2, LocalDate.of(2026, 3, 4), BloomStage.STARTING), // 29일 경과
             record(4L, SPOT_ID + 3, LocalDate.of(2026, 4, 1), BloomStage.PEAK), // 카테고리 없음
         )
-        `when`(spotRecordRepository.findBySpotIdInAndStatus(spots.map { requireNotNull(it.id) }, SpotRecordStatus.PUBLISHED))
-            .thenReturn(records)
-        `when`(spotRecordPlantRepository.findByIdSpotRecordIdIn(listOf(1L, 2L, 3L, 4L))).thenReturn(
+        `when`(
+            spotRecordRepository.findBloomObservationsSince(
+                spots.map { requireNotNull(it.id) },
+                SpotRecordStatus.PUBLISHED,
+                OBSERVED_FROM,
+                CREATED_FROM,
+            ),
+        ).thenReturn(records)
+        `when`(spotRecordPlantRepository.findByIdSpotRecordIdIn(listOf(2L, 3L, 4L))).thenReturn(
             listOf(
-                SpotRecordPlant(SpotRecordPlantId(1L, 10L)),
                 SpotRecordPlant(SpotRecordPlantId(2L, 10L)),
                 SpotRecordPlant(SpotRecordPlantId(3L, 10L)),
                 SpotRecordPlant(SpotRecordPlantId(4L, 11L)),
@@ -302,7 +309,7 @@ class SpotBloomMapServiceTest {
         `when`(spotRepository.findVisibleInBoundingBox(SpotType.LOCAL, MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG))
             .thenReturn(listOf(local))
         val record = record(1L, SPOT_ID, LocalDate.of(2026, 4, 1), BloomStage.PEAK)
-        `when`(spotRecordRepository.findBySpotIdInAndStatus(listOf(SPOT_ID), SpotRecordStatus.PUBLISHED))
+        `when`(spotRecordRepository.findBloomObservationsSince(listOf(SPOT_ID), SpotRecordStatus.PUBLISHED, OBSERVED_FROM, CREATED_FROM))
             .thenReturn(listOf(record))
         `when`(spotRecordPlantRepository.findByIdSpotRecordIdIn(listOf(1L))).thenReturn(
             listOf(SpotRecordPlant(SpotRecordPlantId(1L, 10L))),
@@ -583,5 +590,9 @@ class SpotBloomMapServiceTest {
         private const val MAX_LAT = 37.7
         private const val MIN_LNG = 126.8
         private const val MAX_LNG = 127.1
+
+        /** 동네 신호 resolver 의 오늘(2026-04-02 KST) 기준 30일 유효 기간 시작일과 작성 시각 경계. */
+        private val OBSERVED_FROM: LocalDate = LocalDate.of(2026, 3, 3)
+        private val CREATED_FROM: Instant = OBSERVED_FROM.atStartOfDay(ZoneOffset.UTC).toInstant()
     }
 }

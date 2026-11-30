@@ -15,9 +15,7 @@ import com.peakda.server.domain.seasonal.presentation.response.BloomMapResponse.
 import com.peakda.server.domain.seasonal.repository.SeasonalBloomEstimateRepository
 import com.peakda.server.domain.spot.application.NorthPortPinService
 import com.peakda.server.domain.spot.entity.Spot
-import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
-import com.peakda.server.domain.spot.repository.SpotRecordRepository
 import com.peakda.server.domain.spot.repository.SpotRepository
 import com.peakda.server.domain.spot.presentation.response.PromotionalMapPinResponse
 import org.springframework.stereotype.Service
@@ -44,7 +42,6 @@ class SpotBloomMapService(
     private val bloomBaseDateResolver: BloomBaseDateResolver,
     private val bloomStatusWindowResolver: BloomStatusWindowResolver,
     private val spotRepository: SpotRepository,
-    private val spotRecordRepository: SpotRecordRepository,
     private val localSpotBloomResolver: LocalSpotBloomResolver,
     private val eligibilityProperties: AttractionEligibilityProperties,
     private val northPortPinService: NorthPortPinService,
@@ -178,11 +175,8 @@ class SpotBloomMapService(
             .filter { spot -> region == null || Region.ofAddress(spot.address) == region }
         if (spots.isEmpty()) return emptyList()
 
-        val records = spotRecordRepository
-            .findBySpotIdInAndStatus(spots.mapNotNull { it.id }, SpotRecordStatus.PUBLISHED)
-        if (records.isEmpty()) return emptyList()
-
-        val signalsBySpot = localSpotBloomResolver.resolve(records)
+        val signalsBySpot = localSpotBloomResolver.resolve(spots.mapNotNull { it.id })
+        if (signalsBySpot.isEmpty()) return emptyList()
 
         return spots.mapNotNull { spot ->
             val spotId = spot.id ?: return@mapNotNull null
