@@ -1,5 +1,6 @@
 package com.peakda.server.domain.user.application
 
+import com.peakda.server.common.persistence.LikePatterns
 import com.peakda.server.domain.admin.application.AdminAuditRecorder
 import com.peakda.server.domain.admin.application.RecordAdminAuditCommand
 import com.peakda.server.domain.admin.entity.AdminAuditAction
@@ -42,11 +43,7 @@ class UserAdminService(
     private fun nicknamePatternOf(q: String?): String? {
         val keyword = q?.trim().orEmpty()
         if (keyword.isEmpty()) return null
-        val escaped = keyword
-            .replace("""\""", """\\""")
-            .replace("%", """\%""")
-            .replace("_", """\_""")
-        return "%$escaped%"
+        return LikePatterns.containing(keyword)
     }
 
     fun changeStatus(adminId: Long, userId: Long, command: ChangeUserStatusCommand): UserAdminResponse {

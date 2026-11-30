@@ -1,5 +1,6 @@
 package com.peakda.server.domain.location.application
 
+import com.peakda.server.common.persistence.LikePatterns
 import com.peakda.server.domain.location.entity.LocationServiceType
 import com.peakda.server.domain.location.presentation.response.LocationUsageLogResponse
 import com.peakda.server.domain.location.repository.LocationUsageLogRepository
@@ -35,7 +36,7 @@ class LocationUsageQueryService(
         val searchKeyword = email?.trim()?.takeIf { it.isNotEmpty() }
         val userIds = searchKeyword?.let {
             userRepository.findIdsByEmailPattern(
-                emailPattern = "%${escapeLikePattern(it)}%",
+                emailPattern = LikePatterns.containing(it),
                 pageable = SpringPageRequest.of(0, MAX_SEARCHED_USERS),
             )
         }
@@ -52,12 +53,6 @@ class LocationUsageQueryService(
             LocationUsageLogResponse.from(usageLog, user?.email, user?.nickname)
         }
     }
-
-    /** LIKE 와일드카드를 검색어 그대로 비교하도록 이스케이프한다. 쿼리에서 `ESCAPE '\'` 로 받는다. */
-    private fun escapeLikePattern(keyword: String): String =
-        keyword.replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
 
     companion object {
         /** 이메일 검색으로 좁힐 대상자 상한. IN 절이 과도하게 길어지지 않게 한다. */
