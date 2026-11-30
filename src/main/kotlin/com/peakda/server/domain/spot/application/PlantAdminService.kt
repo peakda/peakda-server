@@ -27,15 +27,7 @@ class PlantAdminService(
 
     @Transactional(readOnly = true)
     fun list(status: PlantStatus?, suggestedOnly: Boolean, pageable: Pageable): Page<PlantAdminResponse> {
-        val plants = when {
-            suggestedOnly && status != null -> plantRepository.findByStatusAndSuggestedByUserIdIsNotNullOrderByIdDesc(
-                status,
-                pageable,
-            )
-            suggestedOnly -> plantRepository.findBySuggestedByUserIdIsNotNullOrderByIdDesc(pageable)
-            status != null -> plantRepository.findByStatusOrderByIdDesc(status, pageable)
-            else -> plantRepository.findAllByOrderByIdDesc(pageable)
-        }
+        val plants = plantRepository.findAdminPlants(status, suggestedOnly, pageable)
         val nicknames = userRepository.findAllById(
             plants.content.mapNotNull { it.suggestedByUserId }.distinct(),
         ).associate { requireNotNull(it.id) to it.nickname }
