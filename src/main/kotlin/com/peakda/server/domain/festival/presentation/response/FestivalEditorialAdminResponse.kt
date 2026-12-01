@@ -1,5 +1,6 @@
 package com.peakda.server.domain.festival.presentation.response
 
+import com.peakda.server.domain.festival.application.FestivalEditorialAdminView
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
@@ -77,4 +78,30 @@ data class FestivalEditorialAdminResponse(
         @field:Schema(description = "볼거리 설명", example = "백만 송이 꽃밭을 따라 천천히 걷는 코스예요.")
         val body: String,
     )
+
+    companion object {
+        fun from(view: FestivalEditorialAdminView): FestivalEditorialAdminResponse = FestivalEditorialAdminResponse(
+            editorialId = view.editorialId,
+            festivalId = view.festivalId,
+            hook = view.hook,
+            periodNote = view.periodNote,
+            placeNote = view.placeNote,
+            admissionFee = view.admissionFee,
+            admissionFeeNote = view.admissionFeeNote,
+            operatingHours = view.operatingHours,
+            operatingHoursNote = view.operatingHoursNote,
+            caution = view.caution,
+            cautionNote = view.cautionNote,
+            directionsTransit = view.directionsTransit,
+            directionsCar = view.directionsCar,
+            heroImageKey = view.heroImageKey,
+            heroImagePreviewUrl = view.heroImagePreviewUrl,
+            status = view.status,
+            publishedAt = view.publishedAt,
+            pinnedAt = view.pinnedAt,
+            highlights = view.highlights.map {
+                FestivalHighlightAdminResponse(sortOrder = it.sortOrder, title = it.title, body = it.body)
+            },
+        )
+    }
 }

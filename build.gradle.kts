@@ -2,6 +2,7 @@ plugins {
 	alias(libs.plugins.kotlin.jvm)
 	alias(libs.plugins.kotlin.spring)
 	alias(libs.plugins.kotlin.jpa)
+	alias(libs.plugins.kotlin.kapt)
 	alias(libs.plugins.spring.boot)
 	alias(libs.plugins.spring.dependency.management)
 }
@@ -24,6 +25,8 @@ dependencies {
 	implementation(libs.spring.boot.starter.actuator)
 	implementation(libs.spring.boot.starter.aop)
 	implementation(libs.spring.boot.starter.data.jpa)
+	implementation(libs.querydsl.jpa)
+	kapt(variantOf(libs.querydsl.apt) { classifier("jpa") })
 	implementation(libs.spring.boot.starter.data.redis)
 	implementation(libs.spring.boot.starter.mail)
 	implementation(libs.spring.boot.starter.security)

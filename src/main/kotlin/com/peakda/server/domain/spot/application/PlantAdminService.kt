@@ -9,7 +9,6 @@ import com.peakda.server.domain.spot.entity.Season
 import com.peakda.server.domain.spot.exception.PlantInvalidNameException
 import com.peakda.server.domain.spot.exception.PlantNotFoundException
 import com.peakda.server.domain.spot.exception.PlantSuggestionDuplicateException
-import com.peakda.server.domain.spot.presentation.response.PlantAdminResponse
 import com.peakda.server.domain.spot.repository.PlantRepository
 import com.peakda.server.domain.user.repository.UserRepository
 import org.springframework.data.domain.Page
@@ -26,26 +25,18 @@ class PlantAdminService(
 ) {
 
     @Transactional(readOnly = true)
-    fun list(status: PlantStatus?, suggestedOnly: Boolean, pageable: Pageable): Page<PlantAdminResponse> {
-        val plants = when {
-            suggestedOnly && status != null -> plantRepository.findByStatusAndSuggestedByUserIdIsNotNullOrderByIdDesc(
-                status,
-                pageable,
-            )
-            suggestedOnly -> plantRepository.findBySuggestedByUserIdIsNotNullOrderByIdDesc(pageable)
-            status != null -> plantRepository.findByStatusOrderByIdDesc(status, pageable)
-            else -> plantRepository.findAllByOrderByIdDesc(pageable)
-        }
+    fun list(status: PlantStatus?, suggestedOnly: Boolean, pageable: Pageable): Page<PlantAdminView> {
+        val plants = plantRepository.findAdminPlants(status, suggestedOnly, pageable)
         val nicknames = userRepository.findAllById(
             plants.content.mapNotNull { it.suggestedByUserId }.distinct(),
         ).associate { requireNotNull(it.id) to it.nickname }
 
         return plants.map { plant ->
-            PlantAdminResponse.from(plant, plant.suggestedByUserId?.let(nicknames::get))
+            PlantAdminView.from(plant, plant.suggestedByUserId?.let(nicknames::get))
         }
     }
 
-    fun update(adminId: Long, plantId: Long, command: UpdatePlantCommand): PlantAdminResponse {
+    fun update(adminId: Long, plantId: Long, command: UpdatePlantCommand): PlantAdminView {
         val plant = plantRepository.findById(plantId).orElseThrow { PlantNotFoundException() }
         val beforeStatus = plant.status
         val changes = mutableListOf<String>()
@@ -100,7 +91,7 @@ class PlantAdminService(
 
         val suggestedByNickname = plant.suggestedByUserId
             ?.let { userRepository.findById(it).orElse(null)?.nickname }
-        return PlantAdminResponse.from(plant, suggestedByNickname)
+        return PlantAdminView.from(plant, suggestedByNickname)
     }
 
     private fun resolveAuditAction(before: PlantStatus, after: PlantStatus): AdminAuditAction = when {

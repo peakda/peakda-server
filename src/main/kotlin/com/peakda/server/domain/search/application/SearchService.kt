@@ -230,9 +230,8 @@ class SearchService(
 
         val localSpotIds = spots.filter { it.type == SpotType.LOCAL }.mapNotNull { it.id }
         if (localSpotIds.isEmpty()) return attractionBadges
-        val records = spotRecordRepository.findBySpotIdInAndStatus(localSpotIds, SpotRecordStatus.PUBLISHED)
         // 동네형은 스팟당 대표 뱃지 1건만 노출한다 — 가장 최근 관측 신호의 첫 건.
-        val localBadges = localSpotBloomResolver.resolve(records)
+        val localBadges = localSpotBloomResolver.resolve(localSpotIds)
             .mapNotNull { (spotId, signals) ->
                 signals.firstOrNull()
                     ?.let { spotId to BloomBadge(it.category, it.category.displayName, it.status) }

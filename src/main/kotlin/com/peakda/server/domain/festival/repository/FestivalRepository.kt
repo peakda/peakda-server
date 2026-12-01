@@ -3,7 +3,6 @@ package com.peakda.server.domain.festival.repository
 import com.peakda.server.common.persistence.LastModifiedRow
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
-import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -79,25 +78,13 @@ private const val FESTIVAL_UPSERT_SQL = """
       )
 """
 
-interface FestivalRepository : JpaRepository<Festival, Long> {
+interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     fun findByNameAndVenueAndStartDate(name: String, venue: String, startDate: String): Festival?
 
     fun findByIdInAndKind(ids: Collection<Long>, kind: FestivalKind): List<Festival>
 
-    fun findAllByOrderByIdDesc(pageable: Pageable): Page<Festival>
-
-    fun findByKindOrderByIdDesc(kind: FestivalKind, pageable: Pageable): Page<Festival>
-
     /** 모든 종류 축제의 id·수정 시각을 id 오름차순으로 (sitemap). */
     fun findByOrderByIdAsc(): List<LastModifiedRow>
-
-    fun findByNameContainingIgnoreCaseOrderByIdDesc(name: String, pageable: Pageable): Page<Festival>
-
-    fun findByKindAndNameContainingIgnoreCaseOrderByIdDesc(
-        kind: FestivalKind,
-        name: String,
-        pageable: Pageable,
-    ): Page<Festival>
 
     /** 좌표가 있는 [kind] 축제 (꽃 태깅 매칭 대상). */
     fun findByKindAndLatitudeIsNotNullAndLongitudeIsNotNull(kind: FestivalKind): List<Festival>

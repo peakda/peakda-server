@@ -1,7 +1,7 @@
 package com.peakda.server.domain.location.application
 
+import com.peakda.server.common.persistence.LikePatterns
 import com.peakda.server.domain.location.entity.LocationServiceType
-import com.peakda.server.domain.location.presentation.response.LocationUsageLogResponse
 import com.peakda.server.domain.location.repository.LocationUsageLogRepository
 import com.peakda.server.domain.user.repository.UserRepository
 import org.springframework.data.domain.Page
@@ -31,35 +31,27 @@ class LocationUsageQueryService(
         from: Instant?,
         to: Instant?,
         pageable: Pageable,
-    ): Page<LocationUsageLogResponse> {
+    ): Page<LocationUsageLogView> {
         val searchKeyword = email?.trim()?.takeIf { it.isNotEmpty() }
-        val usageLogs = if (searchKeyword == null) {
-            locationUsageLogRepository.search(service, from, to, pageable)
-        } else {
-            val userIds = userRepository.findIdsByEmailPattern(
-                emailPattern = "%${escapeLikePattern(searchKeyword)}%",
+        val userIds = searchKeyword?.let {
+            userRepository.findIdsByEmailPattern(
+                emailPattern = LikePatterns.containing(it),
                 pageable = SpringPageRequest.of(0, MAX_SEARCHED_USERS),
             )
-            if (userIds.isEmpty()) {
-                return PageImpl(emptyList(), pageable, 0)
-            }
-            locationUsageLogRepository.searchByUserIds(userIds, service, from, to, pageable)
         }
+        if (userIds != null && userIds.isEmpty()) {
+            return PageImpl(emptyList(), pageable, 0)
+        }
+        val usageLogs = locationUsageLogRepository.search(userIds, service, from, to, pageable)
 
         val users = userRepository.findAllById(usageLogs.content.map { it.userId }.distinct())
             .associateBy { requireNotNull(it.id) }
 
         return usageLogs.map { usageLog ->
             val user = users[usageLog.userId]
-            LocationUsageLogResponse.from(usageLog, user?.email, user?.nickname)
+            LocationUsageLogView.from(usageLog, user?.email, user?.nickname)
         }
     }
-
-    /** LIKE 와일드카드를 검색어 그대로 비교하도록 이스케이프한다. 쿼리에서 `ESCAPE '\'` 로 받는다. */
-    private fun escapeLikePattern(keyword: String): String =
-        keyword.replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
 
     companion object {
         /** 이메일 검색으로 좁힐 대상자 상한. IN 절이 과도하게 길어지지 않게 한다. */

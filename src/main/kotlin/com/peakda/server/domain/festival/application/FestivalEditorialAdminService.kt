@@ -13,9 +13,6 @@ import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.exception.FestivalEditorialNotFoundException
 import com.peakda.server.domain.festival.exception.FestivalEditorialNotPublishedException
 import com.peakda.server.domain.festival.exception.FestivalNotFoundException
-import com.peakda.server.domain.festival.presentation.response.FestivalAdminSummaryResponse
-import com.peakda.server.domain.festival.presentation.response.FestivalEditorialAdminResponse
-import com.peakda.server.domain.festival.presentation.response.FestivalEditorialAdminResponse.FestivalHighlightAdminResponse
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
 import com.peakda.server.domain.festival.repository.FestivalHighlightRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
@@ -42,14 +39,9 @@ class FestivalEditorialAdminService(
         kind: FestivalKind?,
         today: LocalDate,
         pageable: Pageable,
-    ): Page<FestivalAdminSummaryResponse> {
-        val normalizedQuery = query?.trim().orEmpty()
-        val festivals = when {
-            kind == null && normalizedQuery.isBlank() -> festivalRepository.findAllByOrderByIdDesc(pageable)
-            kind == null -> festivalRepository.findByNameContainingIgnoreCaseOrderByIdDesc(normalizedQuery, pageable)
-            normalizedQuery.isBlank() -> festivalRepository.findByKindOrderByIdDesc(kind, pageable)
-            else -> festivalRepository.findByKindAndNameContainingIgnoreCaseOrderByIdDesc(kind, normalizedQuery, pageable)
-        }
+    ): Page<FestivalAdminSummaryView> {
+        val nameKeyword = query?.trim()?.takeIf { it.isNotEmpty() }
+        val festivals = festivalRepository.findAdminFestivals(nameKeyword, kind, pageable)
         val festivalIds = festivals.content.map { requireNotNull(it.id) }
         val editorialsByFestivalId = if (festivalIds.isEmpty()) {
             emptyMap()
@@ -68,12 +60,12 @@ class FestivalEditorialAdminService(
     }
 
     @Transactional(readOnly = true)
-    fun editorial(festivalId: Long): FestivalEditorialAdminResponse {
+    fun editorial(festivalId: Long): FestivalEditorialAdminView {
         val editorial = festivalEditorialRepository.findByFestivalId(festivalId)
             ?: throw FestivalEditorialNotFoundException()
         val editorialId = requireNotNull(editorial.id)
         val highlights = festivalHighlightRepository.findByFestivalEditorialIdOrderBySortOrderAsc(editorialId)
-        return editorial.toAdminResponse(highlights)
+        return editorial.toAdminView(highlights)
     }
 
     /** 축제 id 기준으로 에디토리얼을 멱등 등록·수정하고 주요 볼거리를 전량 교체한다. */
@@ -212,7 +204,7 @@ class FestivalEditorialAdminService(
     private fun Festival.toAdminSummary(
         editorial: FestivalEditorial?,
         today: LocalDate,
-    ): FestivalAdminSummaryResponse = FestivalAdminSummaryResponse(
+    ): FestivalAdminSummaryView = FestivalAdminSummaryView(
         id = requireNotNull(id),
         source = source,
         kind = kind,
@@ -226,9 +218,9 @@ class FestivalEditorialAdminService(
         pinnedAt = editorial?.pinnedAt,
     )
 
-    private fun FestivalEditorial.toAdminResponse(
+    private fun FestivalEditorial.toAdminView(
         highlights: List<FestivalHighlight>,
-    ): FestivalEditorialAdminResponse = FestivalEditorialAdminResponse(
+    ): FestivalEditorialAdminView = FestivalEditorialAdminView(
         editorialId = requireNotNull(id),
         festivalId = festivalId,
         hook = hook,
@@ -248,7 +240,7 @@ class FestivalEditorialAdminService(
         publishedAt = publishedAt,
         pinnedAt = pinnedAt,
         highlights = highlights.map { highlight ->
-            FestivalHighlightAdminResponse(
+            FestivalEditorialAdminView.Highlight(
                 sortOrder = highlight.sortOrder,
                 title = highlight.title,
                 body = highlight.body,

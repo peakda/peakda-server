@@ -23,7 +23,7 @@ class SchedulerJobAdminController(
 ) : SchedulerJobAdminControllerDocs {
 
     override fun jobs(): ResponseEntity<ApiResponse<List<SchedulerJobResponse>>> {
-        val response = schedulerJobAdminService.jobs()
+        val response = schedulerJobAdminService.jobs().map(SchedulerJobResponse::from)
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 
@@ -35,12 +35,13 @@ class SchedulerJobAdminController(
     ): ResponseEntity<ApiResponse<PageResponse<SchedulerJobRunResponse>>> {
         val response = schedulerJobAdminService
             .runs(jobName, status, since, pageRequest.toPageable())
+            .map(SchedulerJobRunResponse::summaryOf)
             .toPageResponse()
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 
     override fun run(id: Long): ResponseEntity<ApiResponse<SchedulerJobRunDetailResponse>> {
-        val response = schedulerJobAdminService.run(id)
+        val response = SchedulerJobRunDetailResponse.of(schedulerJobAdminService.run(id))
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 

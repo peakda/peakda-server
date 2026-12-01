@@ -1,14 +1,11 @@
 package com.peakda.server.domain.feed.application
 
+import com.peakda.server.common.exception.AuthorizationException
 import com.peakda.server.common.page.PageRequest
 import com.peakda.server.domain.feed.entity.FeedFilter
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.spot.application.SpotRecordResponseAssembler
-import com.peakda.server.domain.spot.entity.Plant
-import com.peakda.server.domain.spot.entity.PlantStatus
 import com.peakda.server.domain.spot.entity.SpotRecord
-import com.peakda.server.domain.spot.entity.SpotRecordPlant
-import com.peakda.server.domain.spot.entity.SpotRecordPlantId
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
 import com.peakda.server.domain.spot.exception.SpotRecordNotFoundException
@@ -16,8 +13,6 @@ import com.peakda.server.domain.spot.application.SpotRecordView
 import com.peakda.server.domain.spot.application.SpotView
 import com.peakda.server.domain.spot.application.UserView
 import com.peakda.server.domain.spot.application.LegacyReactionOverview
-import com.peakda.server.domain.spot.repository.PlantRepository
-import com.peakda.server.domain.spot.repository.SpotRecordPlantRepository
 import com.peakda.server.domain.spot.repository.SpotRecordRepository
 import com.peakda.server.domain.user.entity.UserFavoriteCategory
 import com.peakda.server.domain.user.entity.UserFavoriteCategoryId
@@ -28,6 +23,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Sort
@@ -38,8 +34,6 @@ import org.springframework.data.domain.PageRequest as SpringPageRequest
 class FeedServiceTest {
 
     private val spotRecordRepository = mock(SpotRecordRepository::class.java)
-    private val spotRecordPlantRepository = mock(SpotRecordPlantRepository::class.java)
-    private val plantRepository = mock(PlantRepository::class.java)
     private val followRepository = mock(FollowRepository::class.java)
     private val blockRepository = mock(BlockRepository::class.java)
     private val userFavoriteCategoryRepository = mock(UserFavoriteCategoryRepository::class.java)
@@ -47,8 +41,6 @@ class FeedServiceTest {
 
     private val service = FeedService(
         spotRecordRepository,
-        spotRecordPlantRepository,
-        plantRepository,
         followRepository,
         blockRepository,
         userFavoriteCategoryRepository,
@@ -113,6 +105,12 @@ class FeedServiceTest {
     }
 
     @Test
+    fun `익명 사용자는 관심 식물 피드를 조회할 수 없다`() {
+        assertThatThrownBy { service.list(null, FeedFilter.INTEREST, PageRequest(page = 0, size = 20)) }
+            .isInstanceOf(AuthorizationException::class.java)
+    }
+
+    @Test
     fun `interest 필터는 관심 카테고리가 없으면 빈 페이지를 반환한다`() {
         `when`(userFavoriteCategoryRepository.findByIdUserId(USER_ID)).thenReturn(emptyList())
 
@@ -122,17 +120,19 @@ class FeedServiceTest {
     }
 
     @Test
-    fun `interest 필터는 관심 카테고리를 Plant로, Plant를 기록 id로 확장해 조회한다`() {
+    fun `interest 필터는 관심 카테고리로 태깅된 게시 기록을 DB 페이징으로 조회한다`() {
         val record = record(3L)
         val pageable = SpringPageRequest.of(0, 20, sort)
         `when`(userFavoriteCategoryRepository.findByIdUserId(USER_ID))
             .thenReturn(listOf(favoriteCategory(USER_ID, BloomCategory.CHERRY)))
-        `when`(plantRepository.findByBloomCategoryIn(setOf(BloomCategory.CHERRY)))
-            .thenReturn(listOf(plant(10L, BloomCategory.CHERRY)))
-        `when`(spotRecordPlantRepository.findByIdPlantIdIn(listOf(10L)))
-            .thenReturn(listOf(SpotRecordPlant(SpotRecordPlantId(3L, 10L))))
-        `when`(spotRecordRepository.findByIdInAndStatus(listOf(3L), SpotRecordStatus.PUBLISHED, pageable))
-            .thenReturn(PageImpl(listOf(record), pageable, 1))
+        `when`(
+            spotRecordRepository.findByStatusAndTaggedBloomCategories(
+                SpotRecordStatus.PUBLISHED,
+                setOf(BloomCategory.CHERRY),
+                emptySet(),
+                pageable,
+            ),
+        ).thenReturn(PageImpl(listOf(record), pageable, 1))
         `when`(responseAssembler.assembleViews(listOf(record), USER_ID)).thenReturn(listOf(view(3L)))
 
         val response = service.list(USER_ID, FeedFilter.INTEREST, PageRequest(page = 0, size = 20))
@@ -165,20 +165,30 @@ class FeedServiceTest {
     }
 
     @Test
-    fun `interest 필터는 차단한 사용자가 작성한 기록을 제외한다`() {
+    fun `interest 필터는 차단한 사용자를 조회 조건에서 제외한다`() {
         val pageable = SpringPageRequest.of(0, 20, sort)
         `when`(blockRepository.findBlockedIdsByBlockerId(USER_ID)).thenReturn(listOf(BLOCKED_ID))
         `when`(userFavoriteCategoryRepository.findByIdUserId(USER_ID))
             .thenReturn(listOf(favoriteCategory(USER_ID, BloomCategory.CHERRY)))
-        `when`(plantRepository.findByBloomCategoryIn(setOf(BloomCategory.CHERRY)))
-            .thenReturn(listOf(plant(10L, BloomCategory.CHERRY)))
-        `when`(spotRecordPlantRepository.findByIdPlantIdIn(listOf(10L)))
-            .thenReturn(listOf(SpotRecordPlant(SpotRecordPlantId(3L, 10L))))
-        `when`(spotRecordRepository.findAllById(listOf(3L))).thenReturn(listOf(blockedAuthorRecord(3L)))
+        `when`(
+            spotRecordRepository.findByStatusAndTaggedBloomCategories(
+                SpotRecordStatus.PUBLISHED,
+                setOf(BloomCategory.CHERRY),
+                setOf(BLOCKED_ID),
+                pageable,
+            ),
+        ).thenReturn(PageImpl(emptyList(), pageable, 0))
+        `when`(responseAssembler.assembleViews(emptyList(), USER_ID)).thenReturn(emptyList())
 
         val response = service.list(USER_ID, FeedFilter.INTEREST, PageRequest(page = 0, size = 20))
 
         assertThat(response.content).isEmpty()
+        verify(spotRecordRepository).findByStatusAndTaggedBloomCategories(
+            SpotRecordStatus.PUBLISHED,
+            setOf(BloomCategory.CHERRY),
+            setOf(BLOCKED_ID),
+            pageable,
+        )
     }
 
     @Test
@@ -215,12 +225,6 @@ class FeedServiceTest {
         return record
     }
 
-    private fun blockedAuthorRecord(id: Long): SpotRecord {
-        val record = SpotRecord(spotId = 100L, userId = BLOCKED_ID, status = SpotRecordStatus.PUBLISHED)
-        ReflectionTestUtils.setField(record, "id", id)
-        return record
-    }
-
     private fun view(id: Long) = SpotRecordView(
         id = id,
         spot = SpotView(100L, SpotType.LOCAL, "남산", null, null),
@@ -240,12 +244,6 @@ class FeedServiceTest {
 
     private fun favoriteCategory(userId: Long, category: BloomCategory) =
         UserFavoriteCategory(UserFavoriteCategoryId(userId, category))
-
-    private fun plant(id: Long, category: BloomCategory): Plant {
-        val plant = Plant(name = "p-$id", status = PlantStatus.ACTIVE, bloomCategory = category)
-        ReflectionTestUtils.setField(plant, "id", id)
-        return plant
-    }
 
     companion object {
         private const val USER_ID = 1L

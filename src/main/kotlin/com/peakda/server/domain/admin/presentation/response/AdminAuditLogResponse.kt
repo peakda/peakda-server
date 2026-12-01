@@ -1,7 +1,7 @@
 package com.peakda.server.domain.admin.presentation.response
 
+import com.peakda.server.domain.admin.application.AdminAuditLogView
 import com.peakda.server.domain.admin.entity.AdminAuditAction
-import com.peakda.server.domain.admin.entity.AdminAuditLog
 import com.peakda.server.domain.admin.entity.AdminAuditTargetType
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
@@ -33,16 +33,16 @@ data class AdminAuditLogResponse(
     val createdAt: Instant,
 ) {
     companion object {
-        fun from(auditLog: AdminAuditLog, adminNickname: String?): AdminAuditLogResponse =
+        fun from(view: AdminAuditLogView): AdminAuditLogResponse =
             AdminAuditLogResponse(
-                id = requireNotNull(auditLog.id),
-                adminId = auditLog.adminId,
-                adminNickname = adminNickname,
-                action = auditLog.action,
-                targetType = auditLog.targetType,
-                targetId = auditLog.targetId,
-                memo = auditLog.memo,
-                createdAt = auditLog.createdAt,
+                id = view.id,
+                adminId = view.adminId,
+                adminNickname = view.adminNickname,
+                action = view.action,
+                targetType = view.targetType,
+                targetId = view.targetId,
+                memo = view.memo,
+                createdAt = view.createdAt,
             )
     }
 }
