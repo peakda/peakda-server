@@ -1,11 +1,11 @@
 package com.peakda.server.domain.admin.application
 
+import com.peakda.server.domain.admin.entity.AdminAuditAction
+import com.peakda.server.domain.admin.entity.AdminAuditTargetType
+import com.peakda.server.domain.admin.exception.SchedulerJobAlreadyRunningException
 import com.peakda.server.domain.admin.exception.SchedulerJobNotFoundException
 import com.peakda.server.domain.admin.presentation.response.SchedulerJobRunDetailResponse
 import com.peakda.server.domain.admin.presentation.response.SchedulerJobRunResponse
-import com.peakda.server.infrastructure.scheduler.ManualJobExecutor
-import com.peakda.server.infrastructure.scheduler.ManualJobRegistry
-import com.peakda.server.infrastructure.scheduler.ManualTriggerableJob
 import com.peakda.server.infrastructure.scheduler.history.SchedulerJobRun
 import com.peakda.server.infrastructure.scheduler.history.SchedulerJobRunRepository
 import com.peakda.server.infrastructure.scheduler.history.SchedulerJobStatus
@@ -17,19 +17,22 @@ import org.springframework.test.util.ReflectionTestUtils
 import java.time.Instant
 import java.util.Optional
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
 
 class SchedulerJobAdminServiceTest {
 
     private val repository = mock(SchedulerJobRunRepository::class.java)
-    private val registry = ManualJobRegistry(listOf(job("alpha"), job("beta")))
-    private val executor = mock(ManualJobExecutor::class.java)
+    private val launcher = mock(ManualJobLauncher::class.java).also {
+        `when`(it.jobNames()).thenReturn(listOf("alpha", "beta"))
+    }
     private val auditRecorder = mock(AdminAuditRecorder::class.java)
-    private val service = SchedulerJobAdminService(repository, registry, executor, auditRecorder)
+    private val service = SchedulerJobAdminService(repository, launcher, auditRecorder)
 
     @Test
     fun `잡 목록은 최근 실행을 한 번에 조회한다`() {
@@ -77,19 +80,60 @@ class SchedulerJobAdminServiceTest {
             .isInstanceOf(SchedulerJobNotFoundException::class.java)
     }
 
-    private fun job(name: String) = object : ManualTriggerableJob {
-        override val jobName = name
+    @Test
+    fun `잡 목록은 수동 실행 잡과 이력에만 있는 잡을 합쳐 이름순으로 돌려준다`() {
+        `when`(repository.findLatestRunPerJob()).thenReturn(listOf(schedulerRun(id = 1L, errorMessage = null, errorStack = null, jobName = "aaa")))
 
-        override fun runNow() = Unit
+        assertThat(service.jobs().map { it.jobName }).containsExactly("aaa", "alpha", "beta")
+    }
+
+    @Test
+    fun `등록되지 않은 잡 수동 실행은 실행 중 조회·감사·실행 없이 거부한다`() {
+        assertThatThrownBy { service.trigger(1L, "gamma") }
+            .isInstanceOf(SchedulerJobNotFoundException::class.java)
+
+        verifyNoInteractions(repository, auditRecorder)
+        verify(launcher, times(0)).launch("gamma")
+    }
+
+    @Test
+    fun `실행 중인 잡 수동 실행은 감사·실행 없이 거부한다`() {
+        `when`(repository.existsByJobNameAndStatus("alpha", SchedulerJobStatus.RUNNING)).thenReturn(true)
+
+        assertThatThrownBy { service.trigger(1L, "alpha") }
+            .isInstanceOf(SchedulerJobAlreadyRunningException::class.java)
+
+        verifyNoInteractions(auditRecorder)
+        verify(launcher, times(0)).launch("alpha")
+    }
+
+    @Test
+    fun `수동 실행은 감사 기록 후 잡을 시작한다`() {
+        `when`(repository.existsByJobNameAndStatus("alpha", SchedulerJobStatus.RUNNING)).thenReturn(false)
+
+        service.trigger(7L, "alpha")
+
+        val order = inOrder(auditRecorder, launcher)
+        order.verify(auditRecorder).record(
+            RecordAdminAuditCommand(
+                adminId = 7L,
+                action = AdminAuditAction.SCHEDULER_JOB_TRIGGER,
+                targetType = AdminAuditTargetType.SCHEDULER_JOB,
+                targetId = 0,
+                memo = "alpha",
+            ),
+        )
+        order.verify(launcher).launch("alpha")
     }
 
     private fun schedulerRun(
         id: Long,
         errorMessage: String?,
         errorStack: String?,
+        jobName: String = "alpha",
     ): SchedulerJobRun {
         val run = SchedulerJobRun(
-            jobName = "alpha",
+            jobName = jobName,
             startedAt = Instant.parse("2026-07-28T00:00:00Z"),
         )
         run.fail(Instant.parse("2026-07-28T00:01:00Z"), errorMessage, errorStack)
