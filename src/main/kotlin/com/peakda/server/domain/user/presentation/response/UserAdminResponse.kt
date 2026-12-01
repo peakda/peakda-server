@@ -1,8 +1,8 @@
 package com.peakda.server.domain.user.presentation.response
 
 import com.peakda.server.domain.auth.oauth.model.OAuth2LoginType
+import com.peakda.server.domain.user.application.UserAdminView
 import com.peakda.server.domain.user.entity.SignupChannel
-import com.peakda.server.domain.user.entity.User
 import com.peakda.server.domain.user.entity.UserRole
 import com.peakda.server.domain.user.entity.UserStatus
 import io.swagger.v3.oas.annotations.media.Schema
@@ -28,15 +28,15 @@ data class UserAdminResponse(
     val createdAt: Instant,
 ) {
     companion object {
-        fun from(user: User): UserAdminResponse = UserAdminResponse(
-            id = requireNotNull(user.id),
-            nickname = user.nickname,
-            email = user.email,
-            provider = user.provider,
-            status = user.status,
-            role = user.role,
-            signupChannel = user.signupChannel,
-            createdAt = user.createdAt,
+        fun from(view: UserAdminView): UserAdminResponse = UserAdminResponse(
+            id = view.id,
+            nickname = view.nickname,
+            email = view.email,
+            provider = view.provider,
+            status = view.status,
+            role = view.role,
+            signupChannel = view.signupChannel,
+            createdAt = view.createdAt,
         )
     }
 }

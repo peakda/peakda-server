@@ -2,6 +2,7 @@ package com.peakda.server.domain.admin.application
 
 import com.peakda.server.domain.admin.exception.SchedulerJobNotFoundException
 import com.peakda.server.domain.admin.presentation.response.SchedulerJobRunDetailResponse
+import com.peakda.server.domain.admin.presentation.response.SchedulerJobRunResponse
 import com.peakda.server.infrastructure.scheduler.ManualJobExecutor
 import com.peakda.server.infrastructure.scheduler.ManualJobRegistry
 import com.peakda.server.infrastructure.scheduler.ManualTriggerableJob
@@ -48,10 +49,12 @@ class SchedulerJobAdminServiceTest {
         `when`(repository.findRuns("alpha", SchedulerJobStatus.FAILED, since, pageable))
             .thenReturn(PageImpl(listOf(run), pageable, 1))
 
-        val response = service.runs("alpha", SchedulerJobStatus.FAILED, since, pageable)
+        val runs = service.runs("alpha", SchedulerJobStatus.FAILED, since, pageable)
 
         verify(repository, times(1)).findRuns("alpha", SchedulerJobStatus.FAILED, since, pageable)
-        assertThat(response.content.single()::class.java.declaredFields.map { it.name })
+        val response = SchedulerJobRunResponse.summaryOf(runs.content.single())
+        assertThat(response.errorMessage).isEqualTo("boom")
+        assertThat(response::class.java.declaredFields.map { it.name })
             .doesNotContain("errorStack")
     }
 
@@ -60,9 +63,8 @@ class SchedulerJobAdminServiceTest {
         val run = schedulerRun(id = 10L, errorMessage = "boom", errorStack = "stacktrace")
         `when`(repository.findById(10L)).thenReturn(Optional.of(run))
 
-        val response = service.run(10L)
+        val response = SchedulerJobRunDetailResponse.of(service.run(10L))
 
-        assertThat(response).isInstanceOf(SchedulerJobRunDetailResponse::class.java)
         assertThat(response.errorMessage).isEqualTo("boom")
         assertThat(response.errorStack).isEqualTo("stacktrace")
     }

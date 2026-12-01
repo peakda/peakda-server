@@ -31,6 +31,7 @@ class UserAdminController(
     ): ResponseEntity<ApiResponse<PageResponse<UserAdminResponse>>> {
         val response = userAdminService
             .list(q, status, role, signupChannel, pageRequest.toPageable())
+            .map(UserAdminResponse::from)
             .toPageResponse()
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
@@ -41,7 +42,7 @@ class UserAdminController(
         request: ChangeUserStatusRequest,
     ): ResponseEntity<ApiResponse<UserAdminResponse>> {
         val adminId = requireNotNull(principal.getUser().id)
-        val response = userAdminService.changeStatus(adminId, id, request.toCommand())
+        val response = UserAdminResponse.from(userAdminService.changeStatus(adminId, id, request.toCommand()))
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 }

@@ -1,8 +1,8 @@
 package com.peakda.server.domain.location.presentation.response
 
+import com.peakda.server.domain.location.application.LocationUsageLogView
 import com.peakda.server.domain.location.entity.LocationAccessChannel
 import com.peakda.server.domain.location.entity.LocationServiceType
-import com.peakda.server.domain.location.entity.LocationUsageLog
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 
@@ -30,15 +30,15 @@ data class LocationUsageLogResponse(
     val usedAt: Instant,
 ) {
     companion object {
-        fun from(usageLog: LocationUsageLog, email: String?, nickname: String?): LocationUsageLogResponse =
+        fun from(view: LocationUsageLogView): LocationUsageLogResponse =
             LocationUsageLogResponse(
-                id = requireNotNull(usageLog.id),
-                userId = usageLog.userId,
-                email = email,
-                nickname = nickname,
-                channel = usageLog.channel,
-                service = usageLog.service,
-                usedAt = usageLog.usedAt,
+                id = view.id,
+                userId = view.userId,
+                email = view.email,
+                nickname = view.nickname,
+                channel = view.channel,
+                service = view.service,
+                usedAt = view.usedAt,
             )
     }
 }

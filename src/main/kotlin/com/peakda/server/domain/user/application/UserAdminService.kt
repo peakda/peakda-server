@@ -11,7 +11,6 @@ import com.peakda.server.domain.user.entity.UserStatus
 import com.peakda.server.domain.user.exception.AdminUserNotFoundException
 import com.peakda.server.domain.user.exception.AdminSelfActionNotAllowedException
 import com.peakda.server.domain.user.exception.UserStatusNotChangeableException
-import com.peakda.server.domain.user.presentation.response.UserAdminResponse
 import com.peakda.server.domain.user.repository.UserRepository
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -32,9 +31,9 @@ class UserAdminService(
         role: UserRole?,
         signupChannel: SignupChannel?,
         pageable: Pageable,
-    ): Page<UserAdminResponse> =
+    ): Page<UserAdminView> =
         userRepository.findAdminUsers(nicknamePatternOf(q), status, role, signupChannel, pageable)
-            .map(UserAdminResponse::from)
+            .map(UserAdminView::from)
 
     /**
      * 닉네임 부분일치 LIKE 패턴을 만든다. 검색어가 없으면 null 을 돌려 닉네임 조건을 걸지 않는다.
@@ -46,7 +45,7 @@ class UserAdminService(
         return LikePatterns.containing(keyword)
     }
 
-    fun changeStatus(adminId: Long, userId: Long, command: ChangeUserStatusCommand): UserAdminResponse {
+    fun changeStatus(adminId: Long, userId: Long, command: ChangeUserStatusCommand): UserAdminView {
         if (adminId == userId) throw AdminSelfActionNotAllowedException()
 
         val user = userRepository.findByIdForUpdate(userId) ?: throw AdminUserNotFoundException()
@@ -66,6 +65,6 @@ class UserAdminService(
                 memo = command.memo,
             ),
         )
-        return UserAdminResponse.from(user)
+        return UserAdminView.from(user)
     }
 }

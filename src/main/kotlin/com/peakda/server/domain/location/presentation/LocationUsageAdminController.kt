@@ -28,6 +28,7 @@ class LocationUsageAdminController(
     ): ResponseEntity<ApiResponse<PageResponse<LocationUsageLogResponse>>> {
         val response = locationUsageQueryService
             .list(email, service, from, to, pageRequest.toPageable())
+            .map(LocationUsageLogResponse::from)
             .toPageResponse()
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }

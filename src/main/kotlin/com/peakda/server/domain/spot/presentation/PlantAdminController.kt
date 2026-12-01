@@ -27,6 +27,7 @@ class PlantAdminController(
     ): ResponseEntity<ApiResponse<PageResponse<PlantAdminResponse>>> {
         val response = plantAdminService
             .list(status, suggestedOnly, pageRequest.toPageable())
+            .map(PlantAdminResponse::from)
             .toPageResponse()
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
@@ -37,7 +38,7 @@ class PlantAdminController(
         request: UpdatePlantRequest,
     ): ResponseEntity<ApiResponse<PlantAdminResponse>> {
         val adminId = requireNotNull(principal.getUser().id)
-        val response = plantAdminService.update(adminId, id, request.toCommand())
+        val response = PlantAdminResponse.from(plantAdminService.update(adminId, id, request.toCommand()))
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 }

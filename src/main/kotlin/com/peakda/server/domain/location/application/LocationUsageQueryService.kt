@@ -2,7 +2,6 @@ package com.peakda.server.domain.location.application
 
 import com.peakda.server.common.persistence.LikePatterns
 import com.peakda.server.domain.location.entity.LocationServiceType
-import com.peakda.server.domain.location.presentation.response.LocationUsageLogResponse
 import com.peakda.server.domain.location.repository.LocationUsageLogRepository
 import com.peakda.server.domain.user.repository.UserRepository
 import org.springframework.data.domain.Page
@@ -32,7 +31,7 @@ class LocationUsageQueryService(
         from: Instant?,
         to: Instant?,
         pageable: Pageable,
-    ): Page<LocationUsageLogResponse> {
+    ): Page<LocationUsageLogView> {
         val searchKeyword = email?.trim()?.takeIf { it.isNotEmpty() }
         val userIds = searchKeyword?.let {
             userRepository.findIdsByEmailPattern(
@@ -50,7 +49,7 @@ class LocationUsageQueryService(
 
         return usageLogs.map { usageLog ->
             val user = users[usageLog.userId]
-            LocationUsageLogResponse.from(usageLog, user?.email, user?.nickname)
+            LocationUsageLogView.from(usageLog, user?.email, user?.nickname)
         }
     }
 

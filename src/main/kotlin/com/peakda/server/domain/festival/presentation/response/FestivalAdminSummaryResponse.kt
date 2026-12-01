@@ -1,5 +1,6 @@
 package com.peakda.server.domain.festival.presentation.response
 
+import com.peakda.server.domain.festival.application.FestivalAdminSummaryView
 import com.peakda.server.domain.festival.application.FestivalPhase
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.entity.FestivalKind
@@ -45,4 +46,20 @@ data class FestivalAdminSummaryResponse(
 
     @field:Schema(description = "에디토리얼 고정 시각. 고정하지 않았으면 null", example = "2026-10-27T01:00:00Z")
     val pinnedAt: Instant?,
-)
+) {
+    companion object {
+        fun from(view: FestivalAdminSummaryView): FestivalAdminSummaryResponse = FestivalAdminSummaryResponse(
+            id = view.id,
+            source = view.source,
+            kind = view.kind,
+            name = view.name,
+            venue = view.venue,
+            startsOn = view.startsOn,
+            endsOn = view.endsOn,
+            phase = view.phase,
+            hasEditorial = view.hasEditorial,
+            editorialStatus = view.editorialStatus,
+            pinnedAt = view.pinnedAt,
+        )
+    }
+}
