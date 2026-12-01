@@ -1,6 +1,6 @@
 package com.peakda.server.domain.admin.presentation.response
 
-import com.peakda.server.infrastructure.scheduler.history.SchedulerJobRun
+import com.peakda.server.domain.admin.application.SchedulerJobRunView
 import com.peakda.server.infrastructure.scheduler.history.SchedulerJobStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
@@ -38,8 +38,8 @@ data class SchedulerJobRunDetailResponse(
     val skipReason: String?,
 ) {
     companion object {
-        fun of(run: SchedulerJobRun): SchedulerJobRunDetailResponse = SchedulerJobRunDetailResponse(
-            id = requireNotNull(run.id),
+        fun of(run: SchedulerJobRunView): SchedulerJobRunDetailResponse = SchedulerJobRunDetailResponse(
+            id = run.id,
             jobName = run.jobName,
             startedAt = run.startedAt,
             finishedAt = run.finishedAt,

@@ -1,7 +1,6 @@
 package com.peakda.server.domain.admin.application
 
 import com.peakda.server.domain.admin.entity.AdminAuditTargetType
-import com.peakda.server.domain.admin.presentation.response.AdminAuditLogResponse
 import com.peakda.server.domain.admin.repository.AdminAuditLogRepository
 import com.peakda.server.domain.user.repository.UserRepository
 import org.springframework.data.domain.Page
@@ -21,13 +20,13 @@ class AdminAuditQueryService(
         targetId: Long?,
         adminId: Long?,
         pageable: Pageable,
-    ): Page<AdminAuditLogResponse> {
+    ): Page<AdminAuditLogView> {
         val auditLogs = adminAuditLogRepository.search(targetType, targetId, adminId, pageable)
         val adminNicknames = userRepository.findAllById(auditLogs.content.map { it.adminId }.distinct())
             .associate { requireNotNull(it.id) to it.nickname }
 
         return auditLogs.map { auditLog ->
-            AdminAuditLogResponse.from(auditLog, adminNicknames[auditLog.adminId])
+            AdminAuditLogView.from(auditLog, adminNicknames[auditLog.adminId])
         }
     }
 }

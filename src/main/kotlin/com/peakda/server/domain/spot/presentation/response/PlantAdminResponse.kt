@@ -1,7 +1,7 @@
 package com.peakda.server.domain.spot.presentation.response
 
 import com.peakda.server.domain.seasonal.entity.BloomCategory
-import com.peakda.server.domain.spot.entity.Plant
+import com.peakda.server.domain.spot.application.PlantAdminView
 import com.peakda.server.domain.spot.entity.PlantStatus
 import com.peakda.server.domain.spot.entity.Season
 import io.swagger.v3.oas.annotations.media.Schema
@@ -33,18 +33,18 @@ data class PlantAdminResponse(
     val updatedAt: Instant,
 ) {
     companion object {
-        fun from(plant: Plant, suggestedByNickname: String?): PlantAdminResponse = PlantAdminResponse(
-            id = requireNotNull(plant.id),
-            name = plant.name,
-            sortOrder = plant.sortOrder,
-            status = plant.status,
-            suggestedByUserId = plant.suggestedByUserId,
-            suggestedByNickname = suggestedByNickname,
-            approvedAt = plant.approvedAt,
-            bloomCategory = plant.bloomCategory,
-            seasons = plant.seasons.sorted(),
-            createdAt = plant.createdAt,
-            updatedAt = plant.updatedAt,
+        fun from(view: PlantAdminView): PlantAdminResponse = PlantAdminResponse(
+            id = view.id,
+            name = view.name,
+            sortOrder = view.sortOrder,
+            status = view.status,
+            suggestedByUserId = view.suggestedByUserId,
+            suggestedByNickname = view.suggestedByNickname,
+            approvedAt = view.approvedAt,
+            bloomCategory = view.bloomCategory,
+            seasons = view.seasons,
+            createdAt = view.createdAt,
+            updatedAt = view.updatedAt,
         )
     }
 }

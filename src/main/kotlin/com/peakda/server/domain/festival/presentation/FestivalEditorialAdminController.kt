@@ -32,12 +32,13 @@ class FestivalEditorialAdminController(
     ): ResponseEntity<ApiResponse<PageResponse<FestivalAdminSummaryResponse>>> {
         val response = festivalEditorialAdminService
             .list(query, kind, LocalDate.now(KST), pageRequest.toPageable())
+            .map(FestivalAdminSummaryResponse::from)
             .toPageResponse()
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 
     override fun editorial(festivalId: Long): ResponseEntity<ApiResponse<FestivalEditorialAdminResponse>> {
-        val response = festivalEditorialAdminService.editorial(festivalId)
+        val response = FestivalEditorialAdminResponse.from(festivalEditorialAdminService.editorial(festivalId))
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 

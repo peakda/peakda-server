@@ -26,6 +26,7 @@ class AdminAuditLogController(
     ): ResponseEntity<ApiResponse<PageResponse<AdminAuditLogResponse>>> {
         val response = adminAuditQueryService
             .list(targetType, targetId, adminId, pageRequest.toPageable())
+            .map(AdminAuditLogResponse::from)
             .toPageResponse()
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }

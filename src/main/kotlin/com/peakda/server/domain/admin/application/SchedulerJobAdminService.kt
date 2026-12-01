@@ -4,9 +4,6 @@ import com.peakda.server.domain.admin.entity.AdminAuditAction
 import com.peakda.server.domain.admin.entity.AdminAuditTargetType
 import com.peakda.server.domain.admin.exception.SchedulerJobAlreadyRunningException
 import com.peakda.server.domain.admin.exception.SchedulerJobNotFoundException
-import com.peakda.server.domain.admin.presentation.response.SchedulerJobResponse
-import com.peakda.server.domain.admin.presentation.response.SchedulerJobRunDetailResponse
-import com.peakda.server.domain.admin.presentation.response.SchedulerJobRunResponse
 import com.peakda.server.infrastructure.scheduler.ManualJobExecutor
 import com.peakda.server.infrastructure.scheduler.ManualJobRegistry
 import com.peakda.server.infrastructure.scheduler.history.SchedulerJobRunRepository
@@ -26,16 +23,14 @@ class SchedulerJobAdminService(
 ) {
 
     @Transactional(readOnly = true)
-    fun jobs(): List<SchedulerJobResponse> {
+    fun jobs(): List<SchedulerJobView> {
         val latestRunsByJobName = schedulerJobRunRepository.findLatestRunPerJob()
             .associateBy { it.jobName }
         val names = (manualJobRegistry.names() + latestRunsByJobName.keys)
             .distinct()
             .sorted()
         return names.map { jobName ->
-            val latestRun = latestRunsByJobName[jobName]
-                ?.let(SchedulerJobRunResponse::summaryOf)
-            SchedulerJobResponse(jobName = jobName, latestRun = latestRun)
+            SchedulerJobView(jobName = jobName, latestRun = latestRunsByJobName[jobName]?.let(SchedulerJobRunView::from))
         }
     }
 
@@ -45,16 +40,16 @@ class SchedulerJobAdminService(
         status: SchedulerJobStatus?,
         since: Instant?,
         pageable: Pageable,
-    ): Page<SchedulerJobRunResponse> {
+    ): Page<SchedulerJobRunView> {
         return schedulerJobRunRepository.findRuns(jobName, status, since, pageable)
-            .map(SchedulerJobRunResponse::summaryOf)
+            .map(SchedulerJobRunView::from)
     }
 
     @Transactional(readOnly = true)
-    fun run(id: Long): SchedulerJobRunDetailResponse {
+    fun run(id: Long): SchedulerJobRunView {
         val run = schedulerJobRunRepository.findById(id)
             .orElseThrow { SchedulerJobNotFoundException() }
-        return SchedulerJobRunDetailResponse.of(run)
+        return SchedulerJobRunView.from(run)
     }
 
     fun trigger(adminId: Long, jobName: String) {
