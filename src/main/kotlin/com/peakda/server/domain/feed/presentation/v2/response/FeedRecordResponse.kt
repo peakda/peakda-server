@@ -74,6 +74,8 @@ data class FeedRecordResponse(
         val nickname: String,
         @field:Schema(description = "프로필 이미지 URL (key 인 경우 presigned URL 로 변환된 값)")
         val profileImageUrl: String?,
+        @field:Schema(description = "현재 로그인 사용자가 작성자를 팔로우 중인지. 비로그인·본인 기록은 false", example = "false")
+        val following: Boolean = false,
     )
 
     @Schema(description = "식물 요약")

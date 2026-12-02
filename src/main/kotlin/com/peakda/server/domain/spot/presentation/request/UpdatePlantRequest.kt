@@ -1,5 +1,6 @@
 package com.peakda.server.domain.spot.presentation.request
 
+import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.spot.application.UpdatePlantCommand
 import com.peakda.server.domain.spot.entity.PlantStatus
@@ -26,6 +27,9 @@ data class UpdatePlantRequest(
     @field:Schema(description = "개화 카테고리", example = "CHERRY", nullable = true)
     val bloomCategory: BloomCategory? = null,
 
+    @field:Schema(description = "계절 도감·피드 꽃 필터 항목", example = "CHERRY", nullable = true)
+    val collectionFlower: CollectionFlower? = null,
+
     @field:Schema(
         description = "주개화 계절 전체 배열. 빈 배열이면 모두 제거한다.",
         example = "[\"SPRING\"]",
@@ -38,6 +42,7 @@ data class UpdatePlantRequest(
         sortOrder = sortOrder,
         status = status,
         bloomCategory = bloomCategory,
+        collectionFlower = collectionFlower,
         seasons = seasons,
     )
 }

@@ -245,7 +245,7 @@ class AdminListApiContractTest : IntegrationTestSupport() {
         assertJson(row.toString(), """
             {"id":${pending.id},"name":"C1 pending","sortOrder":1,"status":"PENDING",
              "suggestedByUserId":${admin.id},"suggestedByNickname":"C1Admin","approvedAt":null,
-             "bloomCategory":null,"seasons":["SPRING","AUTUMN_WINTER"],"createdAt":"$AT","updatedAt":"$AT"}
+             "bloomCategory":null,"collectionFlower":null,"seasons":["SPRING","AUTUMN_WINTER"],"createdAt":"$AT","updatedAt":"$AT"}
         """.trimIndent())
         page(PLANTS, listOf(pending.id), 2, "page" to "1", "size" to "1")
         page(PLANTS, emptyList(), 0, "status" to "REJECTED")

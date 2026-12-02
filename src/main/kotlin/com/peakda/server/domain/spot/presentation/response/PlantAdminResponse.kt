@@ -1,5 +1,6 @@
 package com.peakda.server.domain.spot.presentation.response
 
+import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.spot.application.PlantAdminView
 import com.peakda.server.domain.spot.entity.PlantStatus
@@ -25,6 +26,8 @@ data class PlantAdminResponse(
     val approvedAt: Instant?,
     @field:Schema(description = "개화 카테고리", example = "CHERRY", nullable = true)
     val bloomCategory: BloomCategory?,
+    @field:Schema(description = "계절 도감·피드 꽃 필터 항목", example = "CHERRY", nullable = true)
+    val collectionFlower: CollectionFlower?,
     @field:Schema(description = "주개화 계절 전체", example = "[\"SPRING\"]")
     val seasons: List<Season>,
     @field:Schema(description = "등록 시각", example = "2026-07-28T09:20:00Z")
@@ -42,6 +45,7 @@ data class PlantAdminResponse(
             suggestedByNickname = view.suggestedByNickname,
             approvedAt = view.approvedAt,
             bloomCategory = view.bloomCategory,
+            collectionFlower = view.collectionFlower,
             seasons = view.seasons,
             createdAt = view.createdAt,
             updatedAt = view.updatedAt,

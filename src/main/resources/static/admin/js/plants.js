@@ -30,6 +30,29 @@ const BLOOM_CATEGORIES = [
   "CAMELLIA",
 ];
 
+// 계절 도감·피드 꽃 필터 19종. 서버 CollectionFlower 선언 순서(계절 순)와 같다.
+const COLLECTION_FLOWERS = [
+  ["PLUM", "매화"],
+  ["CHERRY", "벚꽃"],
+  ["FORSYTHIA", "개나리"],
+  ["AZALEA_KR", "진달래"],
+  ["AZALEA", "철쭉"],
+  ["CANOLA", "유채꽃"],
+  ["TULIP", "튤립"],
+  ["HYDRANGEA", "수국"],
+  ["LOTUS", "연꽃"],
+  ["SUNFLOWER", "해바라기"],
+  ["BUCKWHEAT", "메밀꽃"],
+  ["COSMOS", "코스모스"],
+  ["PINK_MUHLY", "핑크뮬리"],
+  ["SILVERGRASS", "억새"],
+  ["CHRYSANTHEMUM", "국화"],
+  ["MAPLE", "단풍"],
+  ["GINKGO", "은행나무"],
+  ["CAMELLIA", "동백꽃"],
+  ["CHRISTMAS_TREE", "트리 명소"],
+];
+
 const state = {
   status: "ACTIVE",
   page: 0,
@@ -105,7 +128,7 @@ async function loadPlants() {
 
 function renderRows(items) {
   if (!items.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">검수할 식물 제안이 없습니다.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">검수할 식물 제안이 없습니다.</td></tr>`;
     return;
   }
   tbody.innerHTML = items.map((item) => `
@@ -127,6 +150,13 @@ function renderRows(items) {
         <select id="plant-bloom-${escapeHtml(String(item.id))}" form="plant-form-${escapeHtml(String(item.id))}" name="bloomCategory">
           <option value="">없음</option>
           ${BLOOM_CATEGORIES.map((category) => `<option value="${category}" ${item.bloomCategory === category ? "selected" : ""}>${category}</option>`).join("")}
+        </select>
+      </td>
+      <td>
+        <label class="sr-only" for="plant-collection-${escapeHtml(String(item.id))}">도감 항목</label>
+        <select id="plant-collection-${escapeHtml(String(item.id))}" form="plant-form-${escapeHtml(String(item.id))}" name="collectionFlower">
+          <option value="">없음</option>
+          ${COLLECTION_FLOWERS.map(([value, label]) => `<option value="${value}" ${item.collectionFlower === value ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}
         </select>
       </td>
       <td>${escapeHtml(item.suggestedByNickname || "-")}</td>
@@ -168,6 +198,7 @@ function buildPlantBody(form, status) {
     sortOrder: Number(formData.get("sortOrder")),
     status,
     bloomCategory: formData.get("bloomCategory") || null,
+    collectionFlower: formData.get("collectionFlower") || null,
     seasons: formData.getAll("seasons"),
   };
 }

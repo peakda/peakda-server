@@ -77,7 +77,11 @@ class FeedApiContractTest {
             .thenReturn(com.peakda.server.domain.feed.application.ReactionPage(emptyList(), false, null))
 
         val v1 = FeedController(feedService, reactionService, catalog)
-        val v2 = FeedV2Controller(feedService, reactionService)
+        val v2 = FeedV2Controller(
+            feedService,
+            reactionService,
+            Mockito.mock(com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService::class.java),
+        )
         mvc = MockMvcBuilders.standaloneSetup(v1, v2)
             .setCustomArgumentResolvers(PrincipalResolver(principal))
             .setContentNegotiationManager(ContentNegotiationManager(FixedContentNegotiationStrategy(MediaType.APPLICATION_JSON)))

@@ -1,5 +1,6 @@
 package com.peakda.server.domain.spot.application
 
+import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.spot.entity.Plant
 import com.peakda.server.domain.spot.entity.PlantStatus
@@ -19,6 +20,7 @@ data class PlantAdminView(
     val suggestedByNickname: String?,
     val approvedAt: Instant?,
     val bloomCategory: BloomCategory?,
+    val collectionFlower: CollectionFlower?,
     val seasons: List<Season>,
     val createdAt: Instant,
     val updatedAt: Instant,
@@ -33,6 +35,7 @@ data class PlantAdminView(
             suggestedByNickname = suggestedByNickname,
             approvedAt = plant.approvedAt,
             bloomCategory = plant.bloomCategory,
+            collectionFlower = plant.collectionFlower,
             seasons = plant.seasons.sorted(),
             createdAt = plant.createdAt,
             updatedAt = plant.updatedAt,

@@ -27,3 +27,6 @@ databaseChangeLog:
   - includeAll:
       path: db/changelog/2026-11/
       relativeToChangelogFile: false
+  - includeAll:
+      path: db/changelog/2026-12/
+      relativeToChangelogFile: false
