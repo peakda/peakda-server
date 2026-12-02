@@ -33,6 +33,9 @@ const highlightsRoot = document.querySelector('#highlights');
 const heroImageKey = document.querySelector('#hero-image-key');
 const heroImageFile = document.querySelector('#hero-image-file');
 const heroPreview = document.querySelector('#hero-preview');
+const editorialNotes = document.querySelector('#editorial-notes');
+const editorialDirtyNote = document.querySelector('#editorial-dirty-note');
+const editorialDraftNote = document.querySelector('#editorial-draft-note');
 
 const fields = {
   status: document.querySelector('#status'),
@@ -70,6 +73,8 @@ const state = {
   selectedFestival: null,
   highlights: [],
   heroPreviewUrl: '',
+  // 에디토리얼 폼에 저장하지 않은 변경이 있는지. 업로드만 하고 저장하지 않아 사진이 반영되지 않는 실수를 막는다.
+  editorialDirty: false,
 };
 
 await initLayout({
@@ -92,6 +97,16 @@ heroImageKey.addEventListener('input', () => {
   renderHeroPreview();
 });
 highlightsRoot.addEventListener('click', handleHighlightAction);
+form.addEventListener('input', markEditorialDirty);
+form.addEventListener('change', (event) => {
+  // 파일 선택은 업로드가 끝난 뒤 따로 표시한다. 상태 선택은 임시저장 안내도 다시 그린다.
+  if (event.target !== heroImageFile) markEditorialDirty();
+});
+window.addEventListener('beforeunload', (event) => {
+  if (!state.editorialDirty) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
 
 await loadFestivals(0);
 
@@ -190,6 +205,7 @@ async function handleResultAction(event) {
 async function selectFestival(event) {
   const row = event.target.closest('[data-festival-id]');
   if (!row) return;
+  if (!await confirmDiscardEditorial()) return;
 
   const festivalId = Number(row.dataset.festivalId);
   const selected = Array.from(resultsBody.querySelectorAll('[data-festival-id]'))
@@ -200,14 +216,15 @@ async function selectFestival(event) {
   await openFestival(state.selectedFestival);
 }
 
-async function openFestival(festival) {
+/** [keepEditorial] 이면 저장하지 않은 에디토리얼 입력을 서버 값으로 덮어쓰지 않는다(기본 정보만 저장한 경우). */
+async function openFestival(festival, { keepEditorial = false } = {}) {
   renderSummary(festival);
   if (festival.source === 'MANUAL') {
     await loadBase(festival.id);
   } else {
     baseForm.hidden = true;
   }
-  await loadEditorial(festival.id);
+  if (!(keepEditorial && state.editorialDirty)) await loadEditorial(festival.id);
   window.history.replaceState(null, '', `/admin/festivals.html?festivalId=${encodeURIComponent(festival.id)}`);
 }
 
@@ -216,7 +233,9 @@ function isSelected(festivalId) {
   return state.selectedFestival?.id === festivalId;
 }
 
-function startCreate() {
+async function startCreate() {
+  if (!await confirmDiscardEditorial()) return;
+  clearEditorialDirty();
   state.selectedFestival = null;
   resultsBody.querySelectorAll('tr').forEach((candidate) => candidate.classList.remove('is-selected'));
   summary.hidden = true;
@@ -306,7 +325,7 @@ async function saveBase(event) {
     state.selectedFestival = { ...state.selectedFestival, ...festival };
     // 새 행은 id 내림차순 맨 앞이므로 등록 직후에는 첫 페이지를 다시 읽는다.
     await loadFestivals(editing ? state.page : 0);
-    await openFestival(state.selectedFestival);
+    await openFestival(state.selectedFestival, { keepEditorial: editing });
   } catch (error) {
     toast(error.message || '저장은 됐지만 화면을 새로 고치지 못했습니다.', 'error');
   } finally {
@@ -328,6 +347,7 @@ async function deleteFestival() {
     safeSetLoading(baseDeleteButton, true);
     await request(`/api/admin/festivals/${encodeURIComponent(state.selectedFestival.id)}`, { method: 'DELETE' });
     toast('축제를 삭제했습니다.');
+    clearEditorialDirty();
     state.selectedFestival = null;
     summary.hidden = true;
     baseForm.hidden = true;
@@ -415,12 +435,28 @@ function populateForm(editorial) {
   if (!state.highlights.length) state.highlights.push({ title: '', body: '' });
   renderHighlights();
   form.hidden = false;
+  clearEditorialDirty();
 }
 
 async function saveEditorial(event) {
   event.preventDefault();
   if (!state.selectedFestival) return;
   syncHighlightsFromDom();
+  // 빈 볼거리 카드는 저장하지 않는다. 볼거리 없이도 에디토리얼(사진 등)은 저장할 수 있어야 한다.
+  const incompleteIndex = state.highlights.findIndex((highlight) => !highlight.title !== !highlight.body);
+  if (incompleteIndex >= 0) {
+    toast(`볼거리 ${incompleteIndex + 1}의 제목과 설명을 함께 입력하거나 카드를 삭제하세요.`, 'error');
+    highlightsRoot.querySelectorAll('.editor-card')[incompleteIndex]?.querySelector('[data-field]')?.focus();
+    return;
+  }
+  if (fields.status.value === 'DRAFT' && nullIfBlank(heroImageKey.value)) {
+    const keepDraft = await confirmAction({
+      title: '임시저장으로 저장',
+      message: "임시저장 상태는 앱·웹에 노출되지 않아 올린 사진도 보이지 않습니다. 서비스에 보이게 하려면 취소하고 상태를 '발행'으로 바꿔 저장하세요. 임시저장으로 저장할까요?",
+      confirmLabel: '임시저장으로 저장',
+    });
+    if (!keepDraft) return;
+  }
 
   const payload = {
     hook: nullIfBlank(fields.hook.value),
@@ -436,10 +472,9 @@ async function saveEditorial(event) {
     directionsCar: nullIfBlank(fields.directionsCar.value),
     heroImageKey: nullIfBlank(heroImageKey.value),
     status: fields.status.value,
-    highlights: state.highlights.map((highlight) => ({
-      title: highlight.title.trim(),
-      body: highlight.body.trim(),
-    })),
+    highlights: state.highlights
+      .filter((highlight) => highlight.title && highlight.body)
+      .map((highlight) => ({ title: highlight.title, body: highlight.body })),
   };
 
   try {
@@ -493,7 +528,8 @@ async function uploadHeroImage() {
     heroImageKey.value = uploaded.objectKey || '';
     state.heroPreviewUrl = uploaded.previewUrl || '';
     renderHeroPreview();
-    toast('이미지를 업로드했습니다.');
+    markEditorialDirty();
+    toast("이미지를 올렸습니다. 에디토리얼 '저장'을 눌러야 서비스에 반영됩니다.");
   } catch (error) {
     toast(error.message || '이미지 업로드에 실패했습니다.', 'error');
   } finally {
@@ -510,6 +546,7 @@ function addHighlight() {
   }
   state.highlights.push({ title: '', body: '' });
   renderHighlights();
+  markEditorialDirty();
 }
 
 function handleHighlightAction(event) {
@@ -526,6 +563,7 @@ function handleHighlightAction(event) {
     [state.highlights[index + 1], state.highlights[index]] = [state.highlights[index], state.highlights[index + 1]];
   }
   renderHighlights();
+  markEditorialDirty();
 }
 
 function renderHighlights() {
@@ -542,11 +580,11 @@ function renderHighlights() {
       <div class="editor-card-body form-grid">
         <label class="field">
           <span class="field__label">제목</span>
-          <input class="field__control" data-field="title" maxlength="200" value="${escapeHtml(highlight.title)}" required>
+          <input class="field__control" data-field="title" maxlength="200" value="${escapeHtml(highlight.title)}">
         </label>
         <label class="field">
           <span class="field__label">설명</span>
-          <textarea class="field__control" data-field="body" maxlength="3000" rows="4" required>${escapeHtml(highlight.body)}</textarea>
+          <textarea class="field__control" data-field="body" maxlength="3000" rows="4">${escapeHtml(highlight.body)}</textarea>
         </label>
       </div>
     </article>
@@ -559,6 +597,35 @@ function syncHighlightsFromDom() {
     title: card.querySelector('[data-field="title"]')?.value.trim() || '',
     body: card.querySelector('[data-field="body"]')?.value.trim() || '',
   }));
+}
+
+function markEditorialDirty() {
+  state.editorialDirty = true;
+  renderEditorialNotes();
+}
+
+function clearEditorialDirty() {
+  state.editorialDirty = false;
+  renderEditorialNotes();
+}
+
+function renderEditorialNotes() {
+  editorialDirtyNote.hidden = !state.editorialDirty;
+  editorialDraftNote.hidden = fields.status.value !== 'DRAFT';
+  editorialNotes.hidden = editorialDirtyNote.hidden && editorialDraftNote.hidden;
+}
+
+/** 저장하지 않은 에디토리얼 변경이 있으면 버릴지 묻는다. 버려도 되면 true. */
+async function confirmDiscardEditorial() {
+  if (!state.editorialDirty) return true;
+  const discard = await confirmAction({
+    title: '저장하지 않은 변경',
+    message: '에디토리얼에 저장하지 않은 변경이 있습니다. 저장하지 않으면 올린 사진과 입력한 내용이 반영되지 않습니다. 저장하지 않고 이동할까요?',
+    confirmLabel: '저장하지 않고 이동',
+    danger: true,
+  });
+  if (discard) clearEditorialDirty();
+  return discard;
 }
 
 function renderHeroPreview() {
