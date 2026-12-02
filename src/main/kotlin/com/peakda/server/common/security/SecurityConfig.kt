@@ -111,6 +111,7 @@ class SecurityConfig(
                         "/api/seasonal/blooms/calendar",
                         "/api/plants",
                         "/api/plants/search",
+                        "/api/collection/flowers",
                         "/api/spots/{id:[0-9]+}",
                         "/api/spots/preview",
                         "/api/spots/records",

@@ -1,5 +1,6 @@
 package com.peakda.server.domain.spot.presentation.response
 
+import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.spot.entity.PlantStatus
 import com.peakda.server.domain.spot.entity.Season
 import io.swagger.v3.oas.annotations.media.Schema
@@ -17,4 +18,10 @@ data class PlantResponse(
         example = "[\"SPRING\"]",
     )
     val seasons: List<Season>,
+    @field:Schema(
+        description = "계절 도감·피드 꽃 필터 항목. 도감에 연결되지 않은 식물은 null",
+        example = "CHERRY",
+        nullable = true,
+    )
+    val collectionFlower: CollectionFlower? = null,
 )

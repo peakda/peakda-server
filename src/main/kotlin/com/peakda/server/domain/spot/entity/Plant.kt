@@ -1,6 +1,7 @@
 package com.peakda.server.domain.spot.entity
 
 import com.peakda.server.common.persistence.BaseTimeEntity
+import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import jakarta.persistence.CollectionTable
 import jakarta.persistence.Column
@@ -44,6 +45,11 @@ class Plant(
     @Enumerated(EnumType.STRING)
     @Column(name = "bloom_category", columnDefinition = "TEXT")
     var bloomCategory: BloomCategory? = null,
+
+    /** 계절 도감·피드 꽃 필터에서 이 식물 태그를 어느 꽃으로 셀지. 미지정이면 도감에 들어가지 않는다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "collection_flower", columnDefinition = "TEXT")
+    var collectionFlower: CollectionFlower? = null,
 
     @ElementCollection(targetClass = Season::class, fetch = FetchType.LAZY)
     @CollectionTable(
