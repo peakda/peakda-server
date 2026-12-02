@@ -143,6 +143,11 @@
                 </div>
               </div>
 
+              <div id="editorial-notes" class="panel-body editorial-notes" aria-live="polite" hidden>
+                <p id="editorial-dirty-note" class="notice warning-note" hidden>저장하지 않은 변경이 있습니다. '저장'을 눌러야 서비스에 반영됩니다.</p>
+                <p id="editorial-draft-note" class="notice" hidden>상태가 '임시저장'이면 앱·웹에 사진과 정보가 노출되지 않습니다. 보이게 하려면 '발행'으로 저장하세요.</p>
+              </div>
+
               <div class="panel-body form-grid">
                 <label class="field">
                   <span class="field__label">상태</span>
@@ -205,7 +210,7 @@
               <div class="panel-header">
                 <div>
                   <h2>히어로 이미지</h2>
-                  <p>큐레이션 이미지 업로드 API를 공용으로 사용합니다.</p>
+                  <p>업로드한 이미지는 위 에디토리얼 '저장'을 눌러야 서비스에 반영됩니다.</p>
                 </div>
               </div>
               <div class="panel-body image-editor">
@@ -225,7 +230,7 @@
               <div class="panel-header">
                 <div>
                   <h2>주요 볼거리</h2>
-                  <p>최대 3개까지 저장됩니다.</p>
+                  <p>최대 3개까지 저장됩니다. 제목과 설명이 모두 빈 카드는 저장하지 않습니다.</p>
                 </div>
                 <button id="add-highlight" class="button button-secondary" type="button">볼거리 추가</button>
               </div>
