@@ -16,6 +16,7 @@ import com.peakda.server.domain.feed.presentation.v2.response.ReactionStateRespo
 import com.peakda.server.domain.feed.presentation.v2.response.toResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toFeedRecordResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toFeedRecordSummaryResponse
+import com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestMapping
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController
 class FeedV2Controller(
     private val feedService: FeedService,
     private val feedReactionService: FeedReactionService,
+    private val flowerAlertSubscriptionService: FlowerAlertSubscriptionService,
 ) : FeedV2ControllerDocs {
     override fun list(
         principal: PrincipalDetails?,
@@ -55,8 +57,11 @@ class FeedV2Controller(
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, record.toFeedRecordResponse(reactions, following)))
     }
 
-    override fun season(flower: CollectionFlower): ResponseEntity<ApiResponse<FeedSeasonResponse>> =
-        ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, FeedSeasonResponse.from(feedService.season(flower))))
+    override fun season(principal: PrincipalDetails?, flower: CollectionFlower): ResponseEntity<ApiResponse<FeedSeasonResponse>> {
+        val season = feedService.season(flower)
+        val subscribed = flowerAlertSubscriptionService.isSubscribed(principal?.getUser()?.id, flower)
+        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, FeedSeasonResponse.from(season, subscribed)))
+    }
 
     override fun addReaction(principal: PrincipalDetails, id: Long, emojiKey: String): ResponseEntity<ApiResponse<ReactionStateResponse>> {
         val state = feedReactionService.add(requireNotNull(principal.getUser().id), id, emojiKey)

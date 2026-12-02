@@ -51,11 +51,12 @@ interface FeedV2ControllerDocs {
         description = "꽃 필터를 적용했을 때 이번 시즌 기간과 이번 시즌 방문 기록 여부를 조회한다(SCR-023e). " +
             "hasCurrentSeasonRecords가 false면 앱은 '이번 시즌 기록 전이라 작년 기록을 보여드려요' 배너를 띄우고, " +
             "seasonEnd가 지나면 필터를 전체로 되돌린다. 시즌 기간은 평년 절정 기간 기준이며 데이터가 없는 꽃은 null이다. " +
-            "비로그인 조회가 가능하다.",
+            "alertSubscribed는 '소식 받기' 버튼 상태다. 비로그인 조회가 가능하다.",
     )
     @ApiErrorResponses(ErrorCode.INVALID_REQUEST)
     @GetMapping("/season")
     fun season(
+        @Parameter(hidden = true) @AuthenticationPrincipal principal: PrincipalDetails?,
         @Parameter(description = "도감 꽃 키", example = "CAMELLIA")
         @RequestParam("flower") flower: CollectionFlower,
     ): ResponseEntity<ApiResponse<FeedSeasonResponse>>

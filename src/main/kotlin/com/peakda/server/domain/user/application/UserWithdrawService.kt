@@ -7,6 +7,7 @@ import com.peakda.server.domain.auth.oauth.model.OAuth2LoginType
 import com.peakda.server.domain.auth.session.application.AuthSessionService
 import com.peakda.server.domain.notification.application.BloomTimingAlertService
 import com.peakda.server.domain.notification.application.DeviceTokenService
+import com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService
 import com.peakda.server.domain.notification.application.NotificationService
 import com.peakda.server.domain.spot.application.SpotFavoriteService
 import com.peakda.server.domain.spot.application.SpotRecordService
@@ -28,6 +29,7 @@ class UserWithdrawService(
     private val spotFavoriteService: SpotFavoriteService,
     private val notificationService: NotificationService,
     private val bloomTimingAlertService: BloomTimingAlertService,
+    private val flowerAlertSubscriptionService: FlowerAlertSubscriptionService,
     private val deviceTokenService: DeviceTokenService,
     private val authSessionService: AuthSessionService,
     private val cookieProperties: CookieProperties,
@@ -49,6 +51,7 @@ class UserWithdrawService(
         userFavoriteCategoryService.deleteAllByUser(userId)
         notificationService.deleteAllByUser(userId)
         bloomTimingAlertService.deleteAllByUser(userId)
+        flowerAlertSubscriptionService.deleteAllByUser(userId)
         deviceTokenService.deleteAllByUser(userId)
 
         // 애플 토큰 폐기는 커밋 뒤에 한다(AppleTokenRevokeListener). withdraw() 가 providerId 를 익명화하므로 먼저 싣는다.

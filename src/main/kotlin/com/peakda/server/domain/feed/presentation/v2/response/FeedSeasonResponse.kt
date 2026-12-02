@@ -32,15 +32,19 @@ data class FeedSeasonResponse(
         nullable = true,
     )
     val hasCurrentSeasonRecords: Boolean?,
+
+    @field:Schema(description = "로그인 사용자가 이 꽃 소식 알림을 구독 중인지. 비로그인은 false", example = "false")
+    val alertSubscribed: Boolean,
 ) {
     companion object {
-        fun from(view: FeedSeasonView): FeedSeasonResponse = FeedSeasonResponse(
+        fun from(view: FeedSeasonView, alertSubscribed: Boolean): FeedSeasonResponse = FeedSeasonResponse(
             flower = view.flower,
             displayName = view.flower.displayName,
             seasonStart = view.window?.start,
             seasonEnd = view.window?.end,
             inSeason = view.inSeason,
             hasCurrentSeasonRecords = view.hasCurrentSeasonRecords,
+            alertSubscribed = alertSubscribed,
         )
     }
 }

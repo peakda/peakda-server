@@ -79,6 +79,9 @@ class SecurityConfigMockMvcTest {
     @MockitoBean
     lateinit var feedReactionService: FeedReactionService
 
+    @MockitoBean
+    lateinit var flowerAlertSubscriptionService: com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService
+
     @org.junit.jupiter.api.BeforeEach
     fun setUp() {
         `when`(feedService.list(null, FeedFilter.ALL, PageRequest()))
