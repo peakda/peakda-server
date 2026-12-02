@@ -1,5 +1,6 @@
 package com.peakda.server.domain.spot.repository
 
+import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.spot.entity.SpotRecord
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
@@ -130,6 +131,56 @@ interface SpotRecordRepository : JpaRepository<SpotRecord, Long> {
         @Param("excludedUserIds") excludedUserIds: Collection<Long>,
         pageable: Pageable,
     ): Page<SpotRecord>
+
+    /**
+     * 꽃 필터 피드 — [flower] 도감 항목으로 연결된 식물이 태깅된 [status] 기록. [excludedUserIds] 가 작성한 기록은 뺀다.
+     *
+     * 관심 식물 피드와 같은 방식(EXISTS)으로 한 기록에 같은 꽃 식물이 여러 개 태깅돼도 한 번만 나온다.
+     * 제외할 작성자가 없으면 빈 컬렉션을 넘긴다. 정렬은 [pageable] 의 Sort 를 따른다.
+     */
+    @Query(
+        """
+            SELECT r FROM SpotRecord r
+            WHERE r.status = :status
+              AND r.userId NOT IN :excludedUserIds
+              AND EXISTS (
+                  SELECT 1 FROM SpotRecordPlant tag, Plant p
+                  WHERE tag.id.spotRecordId = r.id
+                    AND p.id = tag.id.plantId
+                    AND p.collectionFlower = :flower
+              )
+        """,
+    )
+    fun findByStatusAndTaggedCollectionFlower(
+        @Param("status") status: SpotRecordStatus,
+        @Param("flower") flower: CollectionFlower,
+        @Param("excludedUserIds") excludedUserIds: Collection<Long>,
+        pageable: Pageable,
+    ): Page<SpotRecord>
+
+    /**
+     * [flower] 가 태깅된 [status] 기록 중 방문일이 [from]~[to] 인 기록 id. 존재 여부만 볼 때 [pageable] 크기를 1로 넘긴다.
+     */
+    @Query(
+        """
+            SELECT r.id FROM SpotRecord r
+            WHERE r.status = :status
+              AND r.visitedDate BETWEEN :from AND :to
+              AND EXISTS (
+                  SELECT 1 FROM SpotRecordPlant tag, Plant p
+                  WHERE tag.id.spotRecordId = r.id
+                    AND p.id = tag.id.plantId
+                    AND p.collectionFlower = :flower
+              )
+        """,
+    )
+    fun findIdsByStatusAndTaggedCollectionFlowerVisitedBetween(
+        @Param("status") status: SpotRecordStatus,
+        @Param("flower") flower: CollectionFlower,
+        @Param("from") from: LocalDate,
+        @Param("to") to: LocalDate,
+        pageable: Pageable,
+    ): List<Long>
 
     /**
      * 여러 스팟의 게시 기록 수를 한 번에 집계한다. 찜 목록 카드의 "방문 기록 N" 표시용.

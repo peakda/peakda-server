@@ -83,6 +83,15 @@ class SecurityConfigMockMvcTest {
     fun setUp() {
         `when`(feedService.list(null, FeedFilter.ALL, PageRequest()))
             .thenReturn(PageResponse(emptyList<com.peakda.server.domain.spot.application.SpotRecordView>(), 0, 20, 0, 0, false))
+        `when`(feedService.season(com.peakda.server.domain.collection.entity.CollectionFlower.CHERRY))
+            .thenReturn(
+                com.peakda.server.domain.feed.application.FeedSeasonView(
+                    com.peakda.server.domain.collection.entity.CollectionFlower.CHERRY,
+                    java.time.LocalDate.of(2026, 12, 2),
+                    window = null,
+                    hasCurrentSeasonRecords = null,
+                ),
+            )
         `when`(feedReactionService.list(123L, null, null, 50, false))
             .thenReturn(com.peakda.server.domain.feed.application.ReactionPage(emptyList(), false, null))
     }
@@ -92,6 +101,7 @@ class SecurityConfigMockMvcTest {
         mockMvc.get("/api/v2/feed").andExpect { status { isOk() } }
         mockMvc.get("/api/v2/reaction-emojis").andExpect { status { isOk() } }
         mockMvc.get("/api/v2/feed/123/reactions").andExpect { status { isOk() } }
+        mockMvc.get("/api/v2/feed/season?flower=CHERRY").andExpect { status { isOk() } }
     }
 
     @Test

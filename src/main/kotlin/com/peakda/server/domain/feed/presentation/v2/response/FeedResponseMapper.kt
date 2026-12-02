@@ -11,10 +11,10 @@ fun ReactionOverview.toResponse() = ReactionOverviewResponse(items.map { it.toRe
 fun ReactionState.toResponse() = ReactionStateResponse(recordId, key, emoji, count, reactedByMe)
 fun ReactionPage.toResponse() = ReactionPageResponse(items.map { it.toResponse() }, hasMore, nextAfterKey)
 
-fun SpotRecordView.toFeedRecordResponse(reactions: ReactionOverview) = FeedRecordResponse(
+fun SpotRecordView.toFeedRecordResponse(reactions: ReactionOverview, following: Boolean = false) = FeedRecordResponse(
     id = id,
     spot = FeedRecordResponse.SpotSummary(spot.id, spot.type, spot.name, spot.address, spot.attractionId),
-    user = FeedRecordResponse.UserSummary(user.id, user.nickname, user.profileImageUrl),
+    user = FeedRecordResponse.UserSummary(user.id, user.nickname, user.profileImageUrl, following),
     visitedDate = visitedDate,
     bloomStage = bloomStage,
     memo = memo,
@@ -28,13 +28,16 @@ fun SpotRecordView.toFeedRecordResponse(reactions: ReactionOverview) = FeedRecor
     reactions = reactions.toResponse(),
 )
 
-fun SpotRecordView.toFeedRecordSummaryResponse(reactions: ReactionOverview): FeedRecordSummaryResponse {
+fun SpotRecordView.toFeedRecordSummaryResponse(
+    reactions: ReactionOverview,
+    following: Boolean = false,
+): FeedRecordSummaryResponse {
     val photoEntries = photos.map { FeedRecordResponse.PhotoEntry(it.objectKey, it.url, it.sortOrder, it.variants) }
     return FeedRecordSummaryResponse(
         id = id,
         spotId = spot.id,
         spotName = spot.name,
-        user = FeedRecordResponse.UserSummary(user.id, user.nickname, user.profileImageUrl),
+        user = FeedRecordResponse.UserSummary(user.id, user.nickname, user.profileImageUrl, following),
         visitedDate = visitedDate,
         bloomStage = bloomStage,
         memo = memo,
