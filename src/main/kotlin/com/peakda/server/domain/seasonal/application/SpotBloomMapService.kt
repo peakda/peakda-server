@@ -128,6 +128,7 @@ class SpotBloomMapService(
         val attractionsById = attractionRepository
             .findVisibleInBoundingBoxByContentTypes(
                 contentTypeCodes = eligibilityProperties.eligibleContentTypes,
+                excludedCategoryCodes = eligibilityProperties.excludedCategoryCodes,
                 minLat = minLat,
                 maxLat = maxLat,
                 minLng = minLng,

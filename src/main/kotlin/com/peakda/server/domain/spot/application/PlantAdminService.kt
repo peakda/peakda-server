@@ -70,6 +70,12 @@ class PlantAdminService(
                 plant.bloomCategory = bloomCategory
             }
         }
+        command.collectionFlower?.let { collectionFlower ->
+            if (plant.collectionFlower != collectionFlower) {
+                changes += "collectionFlower: ${plant.collectionFlower?.name ?: "없음"} → ${collectionFlower.name}"
+                plant.collectionFlower = collectionFlower
+            }
+        }
         command.seasons?.let { seasons ->
             val beforeSeasons = plant.seasons.toSet()
             plant.seasons.clear()

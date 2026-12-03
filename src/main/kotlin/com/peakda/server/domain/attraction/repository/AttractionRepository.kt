@@ -68,11 +68,13 @@ interface AttractionRepository : JpaRepository<Attraction, Long> {
             WHERE a.id IN :ids
               AND a.visible = true
               AND a.contentTypeCode IN :contentTypeCodes
+              AND (a.lclsSystmMinor IS NULL OR a.lclsSystmMinor NOT IN :excludedCategoryCodes)
         """,
     )
     fun findVisibleIdsByIdInAndContentTypes(
         @Param("ids") ids: Collection<Long>,
         @Param("contentTypeCodes") contentTypeCodes: Collection<String>,
+        @Param("excludedCategoryCodes") excludedCategoryCodes: Collection<String>,
     ): List<Long>
 
     @Query(
@@ -112,6 +114,7 @@ interface AttractionRepository : JpaRepository<Attraction, Long> {
             SELECT a FROM Attraction a
             WHERE a.visible = true
               AND a.contentTypeCode IN :contentTypeCodes
+              AND (a.lclsSystmMinor IS NULL OR a.lclsSystmMinor NOT IN :excludedCategoryCodes)
               AND a.latitude IS NOT NULL
               AND a.longitude IS NOT NULL
               AND a.latitude BETWEEN :minLat AND :maxLat
@@ -120,6 +123,7 @@ interface AttractionRepository : JpaRepository<Attraction, Long> {
     )
     fun findVisibleInBoundingBoxByContentTypes(
         @Param("contentTypeCodes") contentTypeCodes: Collection<String>,
+        @Param("excludedCategoryCodes") excludedCategoryCodes: Collection<String>,
         @Param("minLat") minLat: Double,
         @Param("maxLat") maxLat: Double,
         @Param("minLng") minLng: Double,

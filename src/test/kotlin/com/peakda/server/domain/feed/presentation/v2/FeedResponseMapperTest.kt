@@ -72,6 +72,16 @@ class FeedResponseMapperTest {
     }
 
     @Test
+    fun `v2 responses carry the author follow state and default to not following`() {
+        val overview = ReactionOverview(items = emptyList(), hasMore = false)
+
+        assertThat(view.toFeedRecordSummaryResponse(overview, following = true).user.following).isTrue()
+        assertThat(view.toFeedRecordResponse(overview, following = true).user.following).isTrue()
+        assertThat(view.toFeedRecordSummaryResponse(overview).user.following).isFalse()
+        assertThat(view.toFeedRecordResponse(overview).user.following).isFalse()
+    }
+
+    @Test
     fun `v1 record adapters preserve content and legacy reaction counts`() {
         val detail = view.toLegacyFeedRecordResponse()
         val summary = view.toLegacyFeedRecordSummaryResponse()

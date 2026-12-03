@@ -295,6 +295,8 @@ external:
 peakda:
   attraction:
     eligible-content-types: ["12"]
+    # 관광지(12) 중에서도 명소로 보지 않을 관광공사 분류체계 소분류(lclsSystm3) 코드. 목록은 운영(PM)이 정한다.
+    excluded-category-codes: []
   festival: { ending-soon-days: 7 }
   visit-timing:
     forecast-days: 7

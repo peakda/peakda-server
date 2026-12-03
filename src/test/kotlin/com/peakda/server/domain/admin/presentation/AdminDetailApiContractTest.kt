@@ -119,16 +119,16 @@ class AdminDetailApiContractTest : IntegrationTestSupport() {
         fixTimestamps("plants", plant)
 
         val updated = ok(
-            // 백오피스 화면(plants.js)이 보내는 모양 그대로: 이름·정렬·상태·카테고리·계절 전체.
+            // 백오피스 화면(plants.js)이 보내는 모양 그대로: 이름·정렬·상태·카테고리·도감 항목·계절 전체.
             patch("$PLANTS/$plant").json(
-                """{"name":"응답검증식물-$suffix","sortOrder":3,"status":"ACTIVE","bloomCategory":null,"seasons":["AUTUMN_WINTER","SPRING"]}""",
+                """{"name":"응답검증식물-$suffix","sortOrder":3,"status":"ACTIVE","bloomCategory":null,"collectionFlower":"TULIP","seasons":["AUTUMN_WINTER","SPRING"]}""",
             ),
         )
         // updatedAt 은 기존 동작대로 저장(flush) 전 값이다.
         val expected = """
             {"id":$plant,"name":"응답검증식물-$suffix","sortOrder":3,"status":"ACTIVE",
              "suggestedByUserId":${admin.id},"suggestedByNickname":"관$suffix","approvedAt":null,
-             "bloomCategory":null,"seasons":["SPRING","AUTUMN_WINTER"],"createdAt":"$AT","updatedAt":"$AT"}
+             "bloomCategory":null,"collectionFlower":"TULIP","seasons":["SPRING","AUTUMN_WINTER"],"createdAt":"$AT","updatedAt":"$AT"}
         """
         assertJson(updated, expected)
 

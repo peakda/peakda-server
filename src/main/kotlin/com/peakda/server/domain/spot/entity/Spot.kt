@@ -48,6 +48,10 @@ class Spot(
 
     @Column(name = "visible", nullable = false)
     var visible: Boolean = true,
+
+    /** 관리자가 숨긴 스팟. 명소형 스팟의 visible 동기화가 이 스팟을 다시 공개하지 않는다. */
+    @Column(name = "hidden_by_admin", nullable = false)
+    var hiddenByAdmin: Boolean = false,
 ) : BaseTimeEntity() {
 
     @Id

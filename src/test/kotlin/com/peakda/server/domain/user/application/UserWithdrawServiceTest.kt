@@ -6,6 +6,7 @@ import com.peakda.server.domain.auth.oauth.model.OAuth2LoginType
 import com.peakda.server.domain.auth.session.application.AuthSessionService
 import com.peakda.server.domain.notification.application.BloomTimingAlertService
 import com.peakda.server.domain.notification.application.DeviceTokenService
+import com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService
 import com.peakda.server.domain.notification.application.NotificationService
 import com.peakda.server.domain.spot.application.SpotFavoriteService
 import com.peakda.server.domain.spot.application.SpotRecordService
@@ -32,6 +33,7 @@ class UserWithdrawServiceTest {
         spotFavoriteService = mock(SpotFavoriteService::class.java),
         notificationService = mock(NotificationService::class.java),
         bloomTimingAlertService = mock(BloomTimingAlertService::class.java),
+        flowerAlertSubscriptionService = mock(FlowerAlertSubscriptionService::class.java),
         deviceTokenService = mock(DeviceTokenService::class.java),
         authSessionService = mock(AuthSessionService::class.java),
         cookieProperties = CookieProperties(domain = null, secure = false, sameSite = "Lax"),

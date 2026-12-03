@@ -32,8 +32,9 @@ class AttractionSpotMaterializationChunkService(
     }
 
     /**
-     * 명소형 Spot 의 공개 여부를 연결 명소 상태에 맞춘다. 명소가 공개이고 서비스 대상 유형이면 공개, 아니면 숨긴다.
-     * 명소형 Spot 의 visible 은 이 동기화만 바꾸므로(관리자 수동 숨김 없음) 명소가 다시 공개되거나 대상 유형이 넓어지면 복구된다.
+     * 명소형 Spot 의 공개 여부를 연결 명소 상태에 맞춘다. 명소가 공개이고 서비스 대상(유형·제외 분류 밖)이면 공개, 아니면 숨긴다.
+     * 관리자가 숨긴 스팟([SpotVisibilityRow.hiddenByAdmin])은 대상이어도 공개하지 않는다.
+     * 그 밖에는 명소가 다시 공개되거나 대상 기준이 넓어지면 복구된다.
      * attractionId 가 없는 명소형 Spot 은 연결 명소가 없으므로 숨긴다. 기록·찜이 달려 있을 수 있어 삭제하지 않는다.
      */
     @Transactional
@@ -45,9 +46,10 @@ class AttractionSpotMaterializationChunkService(
             attractionRepository.findVisibleIdsByIdInAndContentTypes(
                 attractionIds,
                 eligibilityProperties.eligibleContentTypes,
+                eligibilityProperties.excludedCategoryCodes,
             ).toSet()
         }
-        val (shouldShow, shouldHide) = rows.partition { it.attractionId in eligibleIds }
+        val (shouldShow, shouldHide) = rows.partition { it.attractionId in eligibleIds && !it.hiddenByAdmin }
         val hideIds = shouldHide.filter { it.visible }.map(SpotVisibilityRow::id)
         val showIds = shouldShow.filterNot { it.visible }.map(SpotVisibilityRow::id)
         return AttractionSpotVisibilitySyncResult(

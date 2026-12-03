@@ -53,6 +53,7 @@ class PlantService(
         name = name,
         status = status,
         seasons = seasons.sorted(),
+        collectionFlower = collectionFlower,
     )
 
 }

@@ -6,9 +6,11 @@ import com.peakda.server.common.page.PageRequest
 import com.peakda.server.common.page.PageResponse
 import com.peakda.server.common.response.ApiResponse
 import com.peakda.server.common.security.principal.PrincipalDetails
+import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.feed.entity.FeedFilter
 import com.peakda.server.domain.feed.presentation.v2.response.FeedRecordResponse
 import com.peakda.server.domain.feed.presentation.v2.response.FeedRecordSummaryResponse
+import com.peakda.server.domain.feed.presentation.v2.response.FeedSeasonResponse
 import com.peakda.server.domain.feed.presentation.v2.response.ReactionPageResponse
 import com.peakda.server.domain.feed.presentation.v2.response.ReactionStateResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -27,15 +29,37 @@ import org.springframework.web.bind.annotation.RequestParam
 
 @Tag(name = "Feed V2", description = "전체 기본 이모지를 지원하는 피드 API")
 interface FeedV2ControllerDocs {
-    @Operation(summary = "v2 피드 목록", description = "공개 기록을 최신순으로 조회한다. 비로그인은 ALL만 허용한다. 반응은 최대 8종 미리보기다.")
+    @Operation(
+        summary = "v2 피드 목록",
+        description = "공개 기록을 최신순으로 조회한다. 비로그인은 ALL만 허용한다. 반응은 최대 8종 미리보기다. " +
+            "flower를 주면 그 도감 꽃으로 연결된 식물이 태깅된 기록만 준다(ALL과만 함께 쓸 수 있다). " +
+            "작성자 user.following은 로그인 사용자의 팔로우 여부다.",
+    )
     @ApiErrorResponses(ErrorCode.INVALID_REQUEST, ErrorCode.UNAUTHORIZED)
     @GetMapping
     fun list(
         @Parameter(hidden = true) @AuthenticationPrincipal principal: PrincipalDetails?,
         @Parameter(description = "피드 필터", example = "ALL")
         @RequestParam("filter", defaultValue = "ALL") filter: FeedFilter,
+        @Parameter(description = "꽃 필터(도감 꽃 키). 없으면 전체 식물", example = "MAPLE")
+        @RequestParam("flower", required = false) flower: CollectionFlower?,
         @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<FeedRecordSummaryResponse>>>
+
+    @Operation(
+        summary = "꽃 필터 이번 시즌 상태",
+        description = "꽃 필터를 적용했을 때 이번 시즌 기간과 이번 시즌 방문 기록 여부를 조회한다(SCR-023e). " +
+            "hasCurrentSeasonRecords가 false면 앱은 '이번 시즌 기록 전이라 작년 기록을 보여드려요' 배너를 띄우고, " +
+            "seasonEnd가 지나면 필터를 전체로 되돌린다. 시즌 기간은 평년 절정 기간 기준이며 데이터가 없는 꽃은 null이다. " +
+            "alertSubscribed는 '소식 받기' 버튼 상태다. 비로그인 조회가 가능하다.",
+    )
+    @ApiErrorResponses(ErrorCode.INVALID_REQUEST)
+    @GetMapping("/season")
+    fun season(
+        @Parameter(hidden = true) @AuthenticationPrincipal principal: PrincipalDetails?,
+        @Parameter(description = "도감 꽃 키", example = "CAMELLIA")
+        @RequestParam("flower") flower: CollectionFlower,
+    ): ResponseEntity<ApiResponse<FeedSeasonResponse>>
 
     @Operation(summary = "v2 피드 상세", description = "게시된 기록과 최대 8종의 반응 미리보기를 조회한다. DRAFT·미존재는 404다.")
     @ApiErrorResponses(ErrorCode.SPOT_RECORD_NOT_FOUND)
