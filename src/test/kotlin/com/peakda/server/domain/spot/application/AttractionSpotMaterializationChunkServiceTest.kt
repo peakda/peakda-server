@@ -20,7 +20,7 @@ class AttractionSpotMaterializationChunkServiceTest {
         mock(SpotService::class.java),
         spotRepository,
         attractionRepository,
-        AttractionEligibilityProperties(setOf("12")),
+        AttractionEligibilityProperties(setOf("12"), excludedCategoryCodes = setOf("EX050300")),
     )
 
     @Test
@@ -37,6 +37,7 @@ class AttractionSpotMaterializationChunkServiceTest {
         val lookup = mockingDetails(attractionRepository).invocations.single()
         assertThat(lookup.arguments[0] as Collection<*>).containsExactly(1L, 2L, 3L)
         assertThat(lookup.arguments[1]).isEqualTo(setOf("12"))
+        assertThat(lookup.arguments[2]).isEqualTo(setOf("EX050300"))
         val updates = mockingDetails(spotRepository).invocations.associate { it.arguments[1] to it.arguments[0] }
         assertThat(updates[false] as Collection<*>).containsExactly(20L)
         assertThat(updates[true] as Collection<*>).containsExactly(30L)

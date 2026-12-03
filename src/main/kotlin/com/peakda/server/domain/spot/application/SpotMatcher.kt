@@ -41,6 +41,7 @@ class SpotMatcher(
         val lngDelta = radius / (METERS_PER_DEGREE_LAT * cosLat)
         val candidates = attractionRepository.findVisibleInBoundingBoxByContentTypes(
             contentTypeCodes = eligibilityProperties.eligibleContentTypes,
+            excludedCategoryCodes = eligibilityProperties.excludedCategoryCodes,
             minLat = latitude - latDelta,
             maxLat = latitude + latDelta,
             minLng = longitude - lngDelta,
