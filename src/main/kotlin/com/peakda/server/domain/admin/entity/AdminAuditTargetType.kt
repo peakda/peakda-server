@@ -2,6 +2,7 @@ package com.peakda.server.domain.admin.entity
 
 enum class AdminAuditTargetType {
     SPOT_RECORD,
+    SPOT,
     USER,
     PLANT,
     CURATION,

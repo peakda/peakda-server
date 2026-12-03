@@ -32,6 +32,25 @@ interface SpotRepository : JpaRepository<Spot, Long> {
     /** 이름 부분일치(대소문자 무시) 스팟 검색. 비공개(visible=false) 는 제외. */
     fun findByVisibleTrueAndNameContainingIgnoreCase(name: String, pageable: Pageable): Page<Spot>
 
+    /**
+     * 관리자 명소 노출 관리 — 공개 여부와 관계없이 이름 부분일치로 찾는다.
+     * [namePattern] 은 서비스가 LIKE 특수문자를 이스케이프하고 앞뒤에 % 를 붙여 넘긴다. [type]·[hiddenByAdmin] 이 null 이면 조건을 두지 않는다.
+     */
+    @Query(
+        """
+            SELECT s FROM Spot s
+            WHERE LOWER(s.name) LIKE LOWER(:namePattern) ESCAPE '\'
+              AND (:type IS NULL OR s.type = :type)
+              AND (:hiddenByAdmin IS NULL OR s.hiddenByAdmin = :hiddenByAdmin)
+        """,
+    )
+    fun searchForAdmin(
+        @Param("namePattern") namePattern: String,
+        @Param("type") type: SpotType?,
+        @Param("hiddenByAdmin") hiddenByAdmin: Boolean?,
+        pageable: Pageable,
+    ): Page<Spot>
+
     fun findFirst128ByVisibleTrueAndNameContainingIgnoreCaseOrderByNameAscIdAsc(
         name: String,
         position: ScrollPosition,
@@ -67,4 +86,5 @@ interface SpotVisibilityRow {
     val id: Long
     val attractionId: Long?
     val visible: Boolean
+    val hiddenByAdmin: Boolean
 }

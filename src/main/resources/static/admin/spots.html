@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="css/app.css">
+  <title>명소 노출 관리 | PEAKDA Admin</title>
+</head>
+<body data-page="spots">
+  <div id="app-shell" class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar" aria-label="관리자 메뉴"></aside>
+    <div class="app-workspace">
+      <header id="app-header" class="app-header"></header>
+      <main id="page-content" class="page-content" tabindex="-1">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Spot</p>
+              <h1>명소 노출 관리</h1>
+              <p>검색·탐색·찜 목록에 나오면 안 되는 장소(일반 업체 등)를 숨깁니다. 숨긴 관광지는 관광정보 동기화가 다시 공개하지 않습니다.</p>
+            </div>
+          </div>
+
+          <form id="spots-search-form" class="toolbar" role="search">
+            <label class="field field-inline">
+              <span>이름</span>
+              <input id="spots-query" class="field__control" maxlength="100" placeholder="예: 본점">
+            </label>
+            <label class="field field-inline">
+              <span>종류</span>
+              <select id="spots-type" class="field__control">
+                <option value="">전체</option>
+                <option value="ATTRACTION">관광지</option>
+                <option value="LOCAL">사용자 장소</option>
+              </select>
+            </label>
+            <label class="field field-inline">
+              <span>숨김</span>
+              <select id="spots-hidden" class="field__control">
+                <option value="">전체</option>
+                <option value="true">관리자가 숨김</option>
+                <option value="false">숨기지 않음</option>
+              </select>
+            </label>
+            <label class="field field-inline">
+              <span>조치 사유 (감사 로그)</span>
+              <input id="spots-memo" class="field__control" maxlength="500" placeholder="예: 퍼스널컬러 업체">
+            </label>
+            <button id="spots-search-button" class="button button-primary" type="submit">검색</button>
+          </form>
+
+          <div id="spots-table-region" class="table-wrap" aria-live="polite">
+            <table class="data-table">
+              <caption>스팟 목록</caption>
+              <thead>
+                <tr>
+                  <th scope="col">스팟</th>
+                  <th scope="col">종류</th>
+                  <th scope="col">관광공사 분류</th>
+                  <th scope="col">노출</th>
+                  <th scope="col">작업</th>
+                </tr>
+              </thead>
+              <tbody id="spots-tbody"></tbody>
+            </table>
+          </div>
+          <nav id="spots-pagination" class="pagination" aria-label="스팟 목록 페이지"></nav>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div id="modal-root"></div>
+  <script type="module" src="js/spots.js"></script>
+</body>
+</html>

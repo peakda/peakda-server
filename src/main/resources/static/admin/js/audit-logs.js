@@ -10,6 +10,7 @@ import {
 
 const TARGET_TYPES = {
   SPOT_RECORD: '스팟 기록',
+  SPOT: '스팟',
   USER: '사용자',
   PLANT: '식물',
   CURATION: '큐레이션',
@@ -25,6 +26,8 @@ const ACTION_LABELS = {
   REPORT_DISMISS: '신고 기각',
   SPOT_RECORD_HIDE: '스팟 기록 숨김',
   SPOT_RECORD_RESTORE: '스팟 기록 복구',
+  SPOT_HIDE: '명소 숨김',
+  SPOT_UNHIDE: '명소 숨김 해제',
   PLANT_UPDATE: '식물 수정',
   PLANT_REJECT: '식물 반려',
   PLANT_RESTORE: '식물 복구',

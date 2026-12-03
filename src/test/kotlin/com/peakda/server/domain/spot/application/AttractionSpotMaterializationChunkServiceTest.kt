@@ -53,9 +53,26 @@ class AttractionSpotMaterializationChunkServiceTest {
         assertThat(mockingDetails(spotRepository).invocations).isEmpty()
     }
 
-    private fun row(id: Long, attractionId: Long?, visible: Boolean): SpotVisibilityRow = object : SpotVisibilityRow {
-        override val id = id
-        override val attractionId = attractionId
-        override val visible = visible
+    @Test
+    fun `관리자가 숨긴 Spot 은 대상 명소여도 공개하지 않고 공개 중이면 숨긴다`() {
+        val result = service.syncVisibility(
+            listOf(
+                row(id = 10L, attractionId = 1L, visible = true, hiddenByAdmin = true),
+                row(id = 30L, attractionId = 3L, visible = false, hiddenByAdmin = true),
+            ),
+        )
+
+        assertThat(result).isEqualTo(AttractionSpotVisibilitySyncResult(hidden = 1, shown = 0))
+        val updates = mockingDetails(spotRepository).invocations.associate { it.arguments[1] to it.arguments[0] }
+        assertThat(updates[false] as Collection<*>).containsExactly(10L)
+        assertThat(updates).doesNotContainKey(true)
     }
+
+    private fun row(id: Long, attractionId: Long?, visible: Boolean, hiddenByAdmin: Boolean = false): SpotVisibilityRow =
+        object : SpotVisibilityRow {
+            override val id = id
+            override val attractionId = attractionId
+            override val visible = visible
+            override val hiddenByAdmin = hiddenByAdmin
+        }
 }
