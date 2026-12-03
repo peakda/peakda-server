@@ -6,6 +6,8 @@ enum class AdminAuditAction {
     REPORT_DISMISS,
     SPOT_RECORD_HIDE,
     SPOT_RECORD_RESTORE,
+    SPOT_HIDE,
+    SPOT_UNHIDE,
     PLANT_UPDATE,
     PLANT_REJECT,
     PLANT_RESTORE,

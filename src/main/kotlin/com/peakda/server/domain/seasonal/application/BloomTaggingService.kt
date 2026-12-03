@@ -217,6 +217,7 @@ class BloomTaggingService(
         val lngDelta = radiusMeters / (METERS_PER_DEGREE_LAT * cosLat)
         return attractionRepository.findVisibleInBoundingBoxByContentTypes(
             contentTypeCodes = eligibilityProperties.eligibleContentTypes,
+            excludedCategoryCodes = eligibilityProperties.excludedCategoryCodes,
             minLat = lat - latDelta,
             maxLat = lat + latDelta,
             minLng = lng - lngDelta,

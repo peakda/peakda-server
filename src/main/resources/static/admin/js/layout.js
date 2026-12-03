@@ -4,6 +4,7 @@ const NAV_ITEMS = [
     ['dashboard', '/admin/index.html', '대시보드'],
     ['reports', '/admin/reports.html', '신고 심사'],
     ['plants', '/admin/plants.html', '식물 검수'],
+    ['spots', '/admin/spots.html', '명소 노출 관리'],
     ['curations', '/admin/curations.html', '큐레이션'],
     ['festivals', '/admin/festivals.html', '축제·트리·일출 명소'],
     ['notices', '/admin/notices.html', '공지 발송'],

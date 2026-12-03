@@ -363,7 +363,7 @@ class SpotBloomMapServiceTest {
 
     private fun stubAttractions(vararg attractions: Attraction) {
         `when`(bloomBaseDateResolver.currentBaseDate()).thenReturn(baseDate)
-        `when`(attractionRepository.findVisibleInBoundingBoxByContentTypes(setOf("12"), MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG))
+        `when`(attractionRepository.findVisibleInBoundingBoxByContentTypes(setOf("12"), emptySet(), MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG))
             .thenReturn(attractions.toList())
     }
 
@@ -502,7 +502,7 @@ class SpotBloomMapServiceTest {
 
     private fun stubNoAttractions() {
         `when`(bloomBaseDateResolver.currentBaseDate()).thenReturn(baseDate)
-        `when`(attractionRepository.findVisibleInBoundingBoxByContentTypes(setOf("12"), MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG))
+        `when`(attractionRepository.findVisibleInBoundingBoxByContentTypes(setOf("12"), emptySet(), MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG))
             .thenReturn(emptyList())
     }
 

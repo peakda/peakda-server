@@ -21,6 +21,7 @@ class AttractionSpotMaterializationServiceTest {
         override val id = 8714L
         override val attractionId = 14298L
         override val visible = true
+        override val hiddenByAdmin = false
     }
     private val spotRepository = mock(SpotRepository::class.java) { invocation ->
         if (invocation.method.name == "findByTypeAndIdGreaterThanOrderByIdAsc") {

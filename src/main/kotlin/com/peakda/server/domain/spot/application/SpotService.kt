@@ -53,7 +53,7 @@ class SpotService(
         val attraction = attractionRepository.findById(attractionId)
             .orElseThrow { AttractionNotFoundException() }
         // 음식점·행사 등 서비스 대상이 아닌 명소는 Spot 으로 만들지 않는다. 클라이언트는 LOCAL 경로로 기록한다.
-        if (attraction.contentTypeCode !in eligibilityProperties.eligibleContentTypes) throw AttractionNotFoundException()
+        if (!eligibilityProperties.isEligible(attraction.contentTypeCode, attraction.lclsSystmMinor)) throw AttractionNotFoundException()
         return findOrCreateForAttraction(attraction)
     }
 
