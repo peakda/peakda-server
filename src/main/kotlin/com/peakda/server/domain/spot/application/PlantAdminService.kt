@@ -64,17 +64,15 @@ class PlantAdminService(
                 plant.status = status
             }
         }
-        command.bloomCategory?.let { bloomCategory ->
-            if (plant.bloomCategory != bloomCategory) {
-                changes += "bloomCategory: ${plant.bloomCategory?.name ?: "없음"} → ${bloomCategory.name}"
-                plant.bloomCategory = bloomCategory
-            }
+        val bloomCategory = if (command.clearBloomCategory) null else command.bloomCategory ?: plant.bloomCategory
+        if (plant.bloomCategory != bloomCategory) {
+            changes += "bloomCategory: ${plant.bloomCategory?.name ?: "없음"} → ${bloomCategory?.name ?: "없음"}"
+            plant.bloomCategory = bloomCategory
         }
-        command.collectionFlower?.let { collectionFlower ->
-            if (plant.collectionFlower != collectionFlower) {
-                changes += "collectionFlower: ${plant.collectionFlower?.name ?: "없음"} → ${collectionFlower.name}"
-                plant.collectionFlower = collectionFlower
-            }
+        val collectionFlower = if (command.clearCollectionFlower) null else command.collectionFlower ?: plant.collectionFlower
+        if (plant.collectionFlower != collectionFlower) {
+            changes += "collectionFlower: ${plant.collectionFlower?.name ?: "없음"} → ${collectionFlower?.name ?: "없음"}"
+            plant.collectionFlower = collectionFlower
         }
         command.seasons?.let { seasons ->
             val beforeSeasons = plant.seasons.toSet()

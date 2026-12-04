@@ -7,6 +7,7 @@ import com.peakda.server.common.security.jwt.JwtTokenGenerator
 import com.peakda.server.common.storage.ObjectKeyUrlResolver
 import com.peakda.server.common.test.IntegrationTestSupport
 import com.peakda.server.domain.auth.oauth.model.OAuth2LoginType
+import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalEditorial
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
@@ -14,6 +15,7 @@ import com.peakda.server.domain.festival.entity.FestivalHighlight
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
 import com.peakda.server.domain.festival.repository.FestivalHighlightRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
+import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.spot.entity.Plant
 import com.peakda.server.domain.spot.entity.PlantStatus
 import com.peakda.server.domain.spot.entity.Season
@@ -209,6 +211,41 @@ class AdminDetailApiContractTest : IntegrationTestSupport() {
              "status":"PUBLISHED","publishedAt":"$AT","pinnedAt":"${AT.plusSeconds(5)}",
              "highlights":[{"sortOrder":1,"title":"첫 번째","body":"본문1"},{"sortOrder":2,"title":"두 번째","body":"본문2"}]}
         """)
+    }
+
+    @Test
+    fun `식물 개화 카테고리와 도감 항목은 해제 표시로 비울 수 있고 값과 함께 보내면 거절한다`() {
+        val plant = save("plants", plants.saveAndFlush(
+            Plant(
+                "해제검증식물-$suffix", 3, PlantStatus.ACTIVE,
+                bloomCategory = BloomCategory.CHERRY, collectionFlower = CollectionFlower.CHERRY,
+            ),
+        ).id)
+
+        // 백오피스 화면이 '없음'을 골랐을 때 보내는 모양: 값은 null, 해제 표시는 true.
+        val cleared = ok(
+            patch("$PLANTS/$plant").json(
+                """{"name":"해제검증식물-$suffix","sortOrder":3,"status":"ACTIVE","bloomCategory":null,"clearBloomCategory":true,"collectionFlower":null,"clearCollectionFlower":true,"seasons":[]}""",
+            ),
+        )
+        assertThat(cleared.path("bloomCategory").isNull).isTrue()
+        assertThat(cleared.path("collectionFlower").isNull).isTrue()
+
+        // 해제 표시 없이 null 만 보내면 기존처럼 바꾸지 않는다.
+        val kept = ok(patch("$PLANTS/$plant").json("""{"name":"해제검증식물-$suffix","bloomCategory":"SUNFLOWER","collectionFlower":"SUNFLOWER"}"""))
+        assertThat(kept.path("bloomCategory").textValue()).isEqualTo("SUNFLOWER")
+        val unchanged = ok(patch("$PLANTS/$plant").json("""{"name":"해제검증식물-$suffix","bloomCategory":null,"collectionFlower":null}"""))
+        assertThat(unchanged.path("bloomCategory").textValue()).isEqualTo("SUNFLOWER")
+        assertThat(unchanged.path("collectionFlower").textValue()).isEqualTo("SUNFLOWER")
+
+        mvc.perform(
+            patch("$PLANTS/$plant").json("""{"name":"해제검증식물-$suffix","bloomCategory":"CHERRY","clearBloomCategory":true}""")
+                .header("Authorization", "Bearer $adminToken"),
+        ).andExpect(status().isBadRequest)
+        mvc.perform(
+            patch("$PLANTS/$plant").json("""{"name":"해제검증식물-$suffix","collectionFlower":"CHERRY","clearCollectionFlower":true}""")
+                .header("Authorization", "Bearer $adminToken"),
+        ).andExpect(status().isBadRequest)
     }
 
     /** 성공 envelope 를 확인하고 data 를 돌려준다. */
