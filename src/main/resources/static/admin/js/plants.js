@@ -23,7 +23,9 @@ const BLOOM_CATEGORIES = [
   "AZALEA",
   "HYDRANGEA",
   "LOTUS",
+  "SUNFLOWER",
   "COSMOS",
+  "CHRYSANTHEMUM",
   "PINK_MUHLY",
   "SILVERGRASS",
   "MAPLE",
@@ -197,8 +199,11 @@ function buildPlantBody(form, status) {
     name: String(formData.get("name") || "").trim(),
     sortOrder: Number(formData.get("sortOrder")),
     status,
+    // '없음'을 고르면 값을 비운다. 값만 null 로 보내면 서버는 변경 없음으로 본다.
     bloomCategory: formData.get("bloomCategory") || null,
+    clearBloomCategory: !formData.get("bloomCategory"),
     collectionFlower: formData.get("collectionFlower") || null,
+    clearCollectionFlower: !formData.get("collectionFlower"),
     seasons: formData.getAll("seasons"),
   };
 }

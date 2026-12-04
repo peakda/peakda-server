@@ -21,6 +21,21 @@ class PlantCollectionFlowerMigrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `해바라기 식물이 승인 상태로 개화 카테고리·도감 항목·여름 계절과 함께 있다`() {
+        val row = jdbc.queryForMap(
+            "select id, status, bloom_category, collection_flower from plants where name = '해바라기'",
+        )
+        val seasons = jdbc.queryForList(
+            "select season from plant_seasons where plant_id = ?", String::class.java, row["id"],
+        )
+
+        assertThat(row["status"]).isEqualTo("ACTIVE")
+        assertThat(row["bloom_category"]).isEqualTo("SUNFLOWER")
+        assertThat(row["collection_flower"]).isEqualTo("SUNFLOWER")
+        assertThat(seasons).containsExactly("SUMMER")
+    }
+
+    @Test
     fun `도감 enum 과 DB 제약은 같은 19종이다`() {
         val definition = jdbc.queryForObject(
             "select pg_get_constraintdef(oid) from pg_constraint where conname = 'ck_plants_collection_flower'",

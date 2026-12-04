@@ -11,5 +11,7 @@ data class UpdatePlantCommand(
     val status: PlantStatus? = null,
     val bloomCategory: BloomCategory? = null,
     val collectionFlower: CollectionFlower? = null,
+    val clearBloomCategory: Boolean = false,
+    val clearCollectionFlower: Boolean = false,
     val seasons: Set<Season>? = null,
 )
