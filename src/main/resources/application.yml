@@ -296,7 +296,14 @@ peakda:
   attraction:
     eligible-content-types: ["12"]
     # 관광지(12) 중에서도 명소로 보지 않을 관광공사 분류체계 소분류(lclsSystm3) 코드. 목록은 운영(PM)이 정한다.
-    excluded-category-codes: []
+    # 웰니스 중 업체형 분류만 뺀다. 치유의숲(EX050600)·해양치유(EX050700)는 명소라 남긴다.
+    excluded-category-codes:
+      - EX050100 # 리조트·온천
+      - EX050200 # 해수찜
+      - EX050300 # 한방
+      - EX050400 # 요가
+      - EX050500 # 스파
+      - EX050800 # 의료
   festival: { ending-soon-days: 7 }
   visit-timing:
     forecast-days: 7
