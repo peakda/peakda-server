@@ -145,6 +145,18 @@ interface WeatherShortForecastRepository :
         forecastDateEnd: String,
     ): List<WeatherShortForecast>
 
+    /**
+     * 여러 격자의 [forecastDate] 하루 중 [forecastTimes] 시각 예보. 격자 x·y 를 따로 IN 으로 거르므로
+     * 요청하지 않은 x·y 조합이 섞일 수 있다. 정확한 격자는 호출측이 고른다.
+     */
+    fun findByGridXInAndGridYInAndForecastDateAndForecastTimeInAndForecastCategoryIn(
+        gridXs: Collection<Int>,
+        gridYs: Collection<Int>,
+        forecastDate: String,
+        forecastTimes: Collection<String>,
+        forecastCategories: Collection<String>,
+    ): List<WeatherShortForecast>
+
     @Modifying
     @Query(value = WEATHER_SHORT_FORECAST_UPSERT_SQL, nativeQuery = true)
     fun upsert(@Param("command") command: WeatherShortForecastUpsertCommand): Int
