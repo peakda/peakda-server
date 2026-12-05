@@ -253,6 +253,31 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
         assertThat(result.map { it.name }).containsExactlyElementsOf(included.map { it.name })
     }
 
+    @Test
+    fun `좌표 있는 명소 조회는 종류와 종료 기준일로 거르고 좌표가 없으면 뺀다`() {
+        val today = LocalDate.of(2026, 12, 20)
+        fun sunrise(name: String, start: LocalDate?, end: LocalDate?, kind: FestivalKind = FestivalKind.SUNRISE) =
+            festival(name, start, end, kind).placedAt(37.69, 129.03)
+        val included = listOf(
+            sunrise("새해 일출", LocalDate.of(2026, 12, 31), LocalDate.of(2027, 1, 1)),
+            sunrise("종료 당일 일출", today.minusDays(3), today),
+            sunrise("종료일 없는 예정 일출", today.plusDays(5), null),
+        )
+        val excluded = listOf(
+            sunrise("종료한 일출", today.minusDays(10), today.minusDays(1)),
+            sunrise("트리", today, today.plusDays(10), FestivalKind.TREE),
+            sunrise("날짜 미상 일출", null, null),
+            sunrise("위도 없는 일출", today, today.plusDays(10)).apply { latitude = null },
+            sunrise("경도 없는 일출", today, today.plusDays(10)).apply { longitude = null },
+        )
+        repository.saveAllAndFlush(included + excluded)
+        entityManager.clear()
+
+        val result = repository.findLocatedEndingOnOrAfter(FestivalKind.SUNRISE, today)
+
+        assertThat(result.map { it.name }).containsExactlyElementsOf(included.map { it.name })
+    }
+
     private fun Festival.placedAt(lat: Double, lng: Double): Festival = apply {
         latitude = lat
         longitude = lng
