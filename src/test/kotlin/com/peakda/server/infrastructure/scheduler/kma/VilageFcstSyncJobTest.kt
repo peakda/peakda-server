@@ -1,11 +1,15 @@
 package com.peakda.server.infrastructure.scheduler.kma
 
+import com.peakda.server.domain.festival.repository.FestivalRepository
+import com.peakda.server.domain.sunrise.application.SunriseSpotService
 import com.peakda.server.domain.weather.application.AttractionForecastAreaMappingService
+import com.peakda.server.domain.weather.application.ShortForecastSkyService
 import com.peakda.server.domain.weather.application.WeatherShortForecastSyncService
 import com.peakda.server.domain.weather.repository.AttractionForecastAreaRepository
 import com.peakda.server.domain.weather.repository.ForecastGrid
 import com.peakda.server.domain.weather.repository.WeatherShortForecastRepository
 import com.peakda.server.infrastructure.external.kma.GridConverter
+import com.peakda.server.infrastructure.external.kma.GridCoordinate
 import com.peakda.server.infrastructure.external.kma.vilagefcst.VilageFcstClient
 import com.peakda.server.infrastructure.external.kma.vilagefcst.response.VilageFcstItem
 import com.peakda.server.infrastructure.scheduler.SchedulerProperties
@@ -31,6 +35,7 @@ class VilageFcstSyncJobTest {
     }
     private val syncService = RecordingShortFcstSync()
     private val noAttractionGrids = StubForecastAreas(emptyList())
+    private val noSunriseGrids = StubSunriseSpots(emptyList())
 
     @Test
     fun `run 시 grid 별로 getVilageFcst를 호출해 sync service에 페이지를 전달한다`() {
@@ -38,7 +43,7 @@ class VilageFcstSyncJobTest {
             requestTo(startsWith("https://example.test/vilage/getVilageFcst?numOfRows=1000&pageNo=1&base_date=")),
         ).andRespond(withSuccess(SUCCESS_JSON, MediaType.APPLICATION_JSON))
 
-        val job = VilageFcstSyncJob(fixture.client, syncService, noAttractionGrids, enabled(true), testJobLogger())
+        val job = VilageFcstSyncJob(fixture.client, syncService, noAttractionGrids, noSunriseGrids, enabled(true), testJobLogger())
         job.run()
 
         fixture.server.verify()
@@ -47,7 +52,7 @@ class VilageFcstSyncJobTest {
 
     @Test
     fun `enabled=false 이면 client와 sync service 모두 호출하지 않는다`() {
-        val job = VilageFcstSyncJob(fixture.client, syncService, noAttractionGrids, enabled(false), testJobLogger())
+        val job = VilageFcstSyncJob(fixture.client, syncService, noAttractionGrids, noSunriseGrids, enabled(false), testJobLogger())
 
         job.run()
 
@@ -63,11 +68,26 @@ class VilageFcstSyncJobTest {
             .andRespond(withSuccess(SUCCESS_JSON, MediaType.APPLICATION_JSON))
         val areas = StubForecastAreas(listOf(ForecastGrid(60, 127, 9), ForecastGrid(91, 106, 4), ForecastGrid(52, 38, 1)))
 
-        val job = VilageFcstSyncJob(fixture.client, syncService, areas, enabled(true, maxAttractionGrids = 2), testJobLogger())
+        val job = VilageFcstSyncJob(fixture.client, syncService, areas, noSunriseGrids, enabled(true, maxAttractionGrids = 2), testJobLogger())
         job.run()
 
         fixture.server.verify()
         assertThat(areas.requestedLimit).isEqualTo(2)
+    }
+
+    @Test
+    fun `일출 명소 격자는 상한과 상관없이 중복 없이 계절 명소 격자보다 먼저 더한다`() {
+        listOf(60 to 127, 92 to 131, 97 to 74, 91 to 106).forEach { (nx, ny) ->
+            fixture.server.expect(requestTo(gridUri(nx, ny)))
+                .andRespond(withSuccess(SUCCESS_JSON, MediaType.APPLICATION_JSON))
+        }
+        val sunrise = StubSunriseSpots(listOf(GridCoordinate(92, 131), GridCoordinate(60, 127), GridCoordinate(97, 74)))
+        val areas = StubForecastAreas(listOf(ForecastGrid(92, 131, 9), ForecastGrid(91, 106, 4)))
+
+        val job = VilageFcstSyncJob(fixture.client, syncService, areas, sunrise, enabled(true, maxAttractionGrids = 2), testJobLogger())
+        job.run()
+
+        fixture.server.verify()
     }
 
     @Test
@@ -124,6 +144,14 @@ class VilageFcstSyncJobTest {
             requestedLimit = limit
             return grids.take(limit)
         }
+    }
+
+    private class StubSunriseSpots(private val grids: List<GridCoordinate>) : SunriseSpotService(
+        Mockito.mock(FestivalRepository::class.java),
+        Mockito.mock(ShortForecastSkyService::class.java),
+        GridConverter(),
+    ) {
+        override fun forecastGrids(): List<GridCoordinate> = grids
     }
 
     companion object {
