@@ -1,6 +1,6 @@
 name: Deploy Production (OCI)
 
-# prod 를 OCI 서버(infra/oci)로 배포한다. AWS(ECS) 배포는 deploy-prod.yml 이 컷오버 전까지 맡는다.
+# prod 를 OCI 서버(infra/oci)로 배포한다. 예전 AWS(ECS) 배포 워크플로는 컷오버 뒤 지웠다.
 #
 # 필요한 production 환경 설정
 #   secrets.OCI_DEPLOY_SSH_KEY    배포 전용 SSH 개인키. 서버에서는 deploy-gate.sh 로만 실행된다
