@@ -36,9 +36,9 @@ terraform apply \
   -var='min_capacity=2'
 ```
 
-Application revisions are deployed by `.github/workflows/deploy-prod.yml`.
-Terraform owns the service shape while the workflow registers immutable task
-definition revisions and performs the rolling update.
+Production moved to the OCI server on 2026-10-05 (`infra/oci`), and the ECS
+deploy workflow (`deploy-prod.yml`) has been removed. Application revisions are
+now deployed by `.github/workflows/deploy-prod-oci.yml`.
 
 ## Frontend custom domain
 

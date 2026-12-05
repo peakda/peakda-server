@@ -184,10 +184,10 @@ docker run --rm --network host -v /tmp/out:/work/out -e SOURCE_PGHOST -e SOURCE_
 
 ## 4. 정리 (전환 확인 후)
 
-- `deploy-prod.yml`(ECS)을 지우고 `deploy-prod-oci.yml` 을 기본 배포로 둔다
-- AWS 계정이 닫히기 전에 RDS 최종 스냅샷의 덤프와 서버 백업 한 부를 **Oracle·AWS 밖**에 보관한다
-- 서버의 `/opt/peakda/data/migration` 과 로컬 `~/peakda-mig`, `~/peakda-media` 를 지운다(개인정보)
-- dev EC2 의 `/tmp/out`, S3 `postgres/oci-cutover/` 를 지운다
+- [x] `deploy-prod.yml`(ECS)을 지우고 `deploy-prod-oci.yml` 을 운영 배포로 둔다 (2026-12-05)
+- [ ] AWS 계정이 닫히기 전에 RDS 최종 스냅샷의 덤프와 서버 백업 한 부를 **Oracle·AWS 밖**에 보관한다
+- [x] 서버의 `/opt/peakda/data/migration` 과 로컬 `~/peakda-mig`, `~/peakda-media` 를 지운다(개인정보) (2026-12-05)
+- [ ] dev EC2 의 `/tmp/out`, S3 `postgres/oci-cutover/` 를 지운다. AWS 계정이 닫히면 함께 사라진다
 
 ## 운영
 
