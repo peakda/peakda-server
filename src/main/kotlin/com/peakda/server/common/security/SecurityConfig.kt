@@ -127,6 +127,8 @@ class SecurityConfig(
                         "/api/curations/**",
                         "/api/festivals/**",
                         "/api/sitemap",
+                        // 새해 일출 이벤트 페이지(별도 도메인)가 비로그인으로 부른다.
+                        "/api/sunrise/spots",
                     ).permitAll()
                     // 랜딩 페이지의 앱 출시 알림 신청. 비회원이 쓰므로 인증 없이 받고 IP 별 횟수로 막는다.
                     .requestMatchers(HttpMethod.POST, "/api/launch-alerts").permitAll()

@@ -1,5 +1,6 @@
 package com.peakda.server.infrastructure.scheduler.kma
 
+import com.peakda.server.domain.sunrise.application.SunriseSpotService
 import com.peakda.server.domain.weather.application.AttractionForecastAreaMappingService
 import com.peakda.server.domain.weather.application.WeatherShortForecastSyncService
 import com.peakda.server.infrastructure.external.kma.vilagefcst.VilageFcstClient
@@ -19,6 +20,7 @@ class VilageFcstSyncJob(
     private val client: VilageFcstClient,
     private val syncService: WeatherShortForecastSyncService,
     private val forecastAreaService: AttractionForecastAreaMappingService,
+    private val sunriseSpotService: SunriseSpotService,
     private val props: SchedulerProperties,
     private val jobLogger: JobLogger,
 ) : ManualTriggerableJob {
@@ -61,17 +63,21 @@ class VilageFcstSyncJob(
     }
 
     /**
-     * 설정 격자(광역시 대표 지점 — 개화 GDD 계산용)에 계절 명소가 모인 격자를 더한다.
-     * 격자 하나가 하루 8회 호출이므로 명소 격자 수는 [SchedulerProperties.VilageFcstJobProps.maxAttractionGrids] 로 제한한다.
+     * 설정 격자(광역시 대표 지점 — 개화 GDD 계산용)에 운영 중인 일출 명소 격자와 계절 명소가 모인 격자를 중복 없이 더한다.
+     * 격자 하나가 하루 8회 호출이므로 계절 명소 격자 수는 [SchedulerProperties.VilageFcstJobProps.maxAttractionGrids] 로 제한한다.
+     * 일출 명소는 관리자가 등록한 소수라 상한 없이 모두 넣는다(새해 첫 해 무렵 하늘 예보용).
      */
     private fun collectionGrids(): List<SchedulerProperties.VilageFcstJobProps.Grid> {
         val configured = props.kma.vilageFcst.grids.ifEmpty { listOf(DEFAULT_GRID) }
         val known = configured.map { it.nx to it.ny }.toMutableSet()
+        val sunriseGrids = sunriseSpotService.forecastGrids()
+            .filter { known.add(it.nx to it.ny) }
+            .map { SchedulerProperties.VilageFcstJobProps.Grid("sunrise", it.nx, it.ny) }
         val attractionGrids = forecastAreaService
             .findCollectionGrids(props.kma.vilageFcst.maxAttractionGrids)
             .filter { known.add(it.gridX to it.gridY) }
             .map { SchedulerProperties.VilageFcstJobProps.Grid("attraction", it.gridX, it.gridY) }
-        return configured + attractionGrids
+        return configured + sunriseGrids + attractionGrids
     }
 
     private fun latestVilageBase(): LocalDateTime {
