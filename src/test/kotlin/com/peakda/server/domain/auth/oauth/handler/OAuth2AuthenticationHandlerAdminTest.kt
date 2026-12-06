@@ -16,6 +16,7 @@ import com.peakda.server.domain.user.entity.User
 import com.peakda.server.domain.user.entity.UserRole
 import com.peakda.server.domain.user.entity.UserStatus
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.any
 import org.mockito.Mockito.eq
@@ -39,8 +40,19 @@ class OAuth2AuthenticationHandlerAdminTest {
     private val cookieProperties = CookieProperties(domain = null, secure = true, sameSite = "Lax")
     private val tokenIssueService = mock(TokenIssueService::class.java)
     private val exceptionResolver = mock(HandlerExceptionResolver::class.java)
-    private val failureHandler = OAuth2AuthenticationFailureHandler(exceptionResolver, AppLoginProperties())
-    private val successHandler = OAuth2AuthenticationSuccessHandler(
+    private val failureHandler = failureHandler(AdminLoginProperties())
+    private val successHandler = successHandler(AdminLoginProperties(), failureHandler)
+
+    private fun failureHandler(adminLoginProperties: AdminLoginProperties) = OAuth2AuthenticationFailureHandler(
+        exceptionResolver,
+        AppLoginProperties(),
+        AdminLoginRedirect(adminLoginProperties),
+    )
+
+    private fun successHandler(
+        adminLoginProperties: AdminLoginProperties,
+        failureHandler: OAuth2AuthenticationFailureHandler,
+    ) = OAuth2AuthenticationSuccessHandler(
         cookieProperties = cookieProperties,
         jwtProperties = JwtProperties(
             secret = "test-secret",
@@ -52,6 +64,7 @@ class OAuth2AuthenticationHandlerAdminTest {
         authorizationCodeService = mock(AuthorizationCodeService::class.java),
         appLoginProperties = AppLoginProperties(),
         oAuth2AuthenticationFailureHandler = failureHandler,
+        adminLoginRedirect = AdminLoginRedirect(adminLoginProperties),
     ).also { ReflectionTestUtils.setField(it, "redirectUri", WEB_REDIRECT_URI) }
 
     @Test
@@ -127,6 +140,44 @@ class OAuth2AuthenticationHandlerAdminTest {
         verify(exceptionResolver).resolveException(request, response, null, exception)
     }
 
+    @Test
+    fun `분리한 관리자 화면 주소를 설정하면 로그인 성공과 실패가 그 주소로 돌아간다`() {
+        val properties = AdminLoginProperties(baseUrl = ADMIN_SPA_URL)
+        val adminFailureHandler = failureHandler(properties)
+        val adminSuccessHandler = successHandler(properties, adminFailureHandler)
+        val user = user()
+        `when`(tokenIssueService.issue(sameUser(user), anyDevice())).thenReturn(TOKENS)
+
+        val success = MockHttpServletResponse()
+        adminSuccessHandler.onAuthenticationSuccess(callback(ADMIN_STATE), success, authentication(PrincipalDetails(user)))
+        val signupRequired = MockHttpServletResponse()
+        adminSuccessHandler.onAuthenticationSuccess(
+            callback(ADMIN_STATE),
+            signupRequired,
+            authentication(OAuth2SignupPrincipal(signupSession())),
+        )
+        val failure = MockHttpServletResponse()
+        adminFailureHandler.onAuthenticationFailure(callback(ADMIN_STATE), failure, BadCredentialsException("denied"))
+
+        assertThat(success.redirectedUrl).isEqualTo(ADMIN_SPA_URL)
+        assertThat(signupRequired.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=SIGNUP_REQUIRED")
+        assertThat(failure.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=LOGIN_FAILED")
+    }
+
+    @Test
+    fun `관리자 화면 주소는 같은 서버 경로나 http(s) 절대 주소만 받는다`() {
+        assertThatThrownBy { AdminLoginProperties(baseUrl = "//evil.example.com/") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(baseUrl = "/\\evil.example.com/") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(baseUrl = "") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(baseUrl = "javascript:alert(1)") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(baseUrl = "admin.peakda.com") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+    }
+
     private fun callback(state: String) = MockHttpServletRequest("GET", "/login/oauth2/code/kakao").apply {
         addParameter("state", state)
     }
@@ -157,6 +208,7 @@ class OAuth2AuthenticationHandlerAdminTest {
 
     companion object {
         private const val WEB_REDIRECT_URI = "https://www.peakda.com/auth/callback"
+        private const val ADMIN_SPA_URL = "https://admin.peakda.com/"
         private const val WEB_STATE = "random-state"
         private const val ADMIN_STATE = "random-state.admin"
         private val TOKENS = TokenResponse(

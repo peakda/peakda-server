@@ -58,6 +58,12 @@ for file in "${OPTIONAL_ASSETS[@]}"; do
 done
 chmod +x backup.sh.new
 
+# 같은 OCI 호스트의 개발 vhost를 운영 배포 후에도 유지한다.
+if [[ -r /opt/peakda-dev/Caddy.public ]]; then
+  printf '\n' >> Caddyfile.new
+  cat /opt/peakda-dev/Caddy.public >> Caddyfile.new
+fi
+
 # 잘못된 Caddyfile 이 디스크에 남으면 다음에 Caddy 가 재시작될 때(서버 재부팅 등) HTTPS 가 통째로 내려간다.
 # 아무것도 바꾸기 전에 떠 있는 Caddy 로 검증한다.
 if docker inspect -f '{{.State.Running}}' peakda-caddy 2> /dev/null | grep -q true; then

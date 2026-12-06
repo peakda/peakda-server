@@ -18,6 +18,7 @@ class OAuth2AuthenticationFailureHandler(
     @param:Qualifier("handlerExceptionResolver")
     private val resolver: HandlerExceptionResolver,
     private val appLoginProperties: AppLoginProperties,
+    private val adminLoginRedirect: AdminLoginRedirect,
 ) : AuthenticationFailureHandler {
 
     private val log = LoggerFactory.getLogger(this::class.java)
@@ -38,7 +39,7 @@ class OAuth2AuthenticationFailureHandler(
                 value = errorOf(exception),
             )
             // 백오피스도 JSON 에러 화면에 멈추지 않도록 로그인 화면으로 돌려보내 사유를 보여준다.
-            OAuth2ClientKind.ADMIN -> AdminLoginRedirect.sendError(response, errorOf(exception))
+            OAuth2ClientKind.ADMIN -> adminLoginRedirect.sendError(response, errorOf(exception))
             OAuth2ClientKind.WEB -> resolver.resolveException(request, response, null, exception)
         }
     }

@@ -26,6 +26,9 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data # 발급받은 인증서. 재시작마다 재발급하면 Let's Encrypt 한도에 걸린다
       - caddy-config:/config
+      # 관리자 화면 정적 빌드. deploy-admin-gate.sh 가 채운다. 없으면 compose 가 root 소유로 만들어 게이트가 못 쓰므로
+      # 이 마운트가 들어간 배포 전에 ubuntu 로 /opt/peakda/admin 을 먼저 만든다(operations.md).
+      - ./admin:/srv/admin:ro
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
       CDN_DOMAIN: ${CDN_DOMAIN}
