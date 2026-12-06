@@ -1,15 +1,7 @@
 #!/bin/bash
-# 관리자 화면(peakda-admin 저장소의 정적 빌드) 배포 전용 SSH 키의 forced command. 환경마다 키를 따로 두고
-# authorized_keys 에서 그 키가 배포할 수 있는 환경을 인자로 묶는다. dev 키가 새도 prod 화면은 바꿀 수 없다.
-#   restrict,command="/opt/peakda/deploy-admin-gate.sh prod" ssh-ed25519 AAAA... peakda-admin-deploy-prod
-#   restrict,command="/opt/peakda/deploy-admin-gate.sh dev" ssh-ed25519 AAAA... peakda-admin-deploy-dev
-#
-# "deploy-admin <prod|dev> <40자리 커밋 SHA>" 만 받는다. 빌드 결과(dist 안의 파일)를 tar.gz 로 묶어 stdin 으로 보낸다.
-#   tar -C dist -czf - . | ssh peakda-admin "deploy-admin prod <sha>"
-#
-# /opt/peakda/admin/<env>/releases/<sha> 에 풀고 current 링크를 바꾼다. Caddy 는 /srv/admin/<env>/current 를 서빙한다.
-# 링크는 상대 경로라 컨테이너 안(/srv/admin)에서도 그대로 풀린다. 최근 릴리스 5개만 남긴다.
-# 키가 새어도 셸을 얻거나 이 디렉터리 밖에 파일을 쓸 수 없다.
+# 관리자 화면 배포 키의 forced command. 인자는 그 키가 배포할 수 있는 환경(prod|dev)이다.
+# 사용법: tar -C dist -czf - . | ssh <host> "deploy-admin <prod|dev> <커밋 SHA>"
+# 키 등록과 되돌리기는 operations.md "관리자 화면".
 set -euo pipefail
 
 ADMIN_DIR=/opt/peakda/admin
@@ -63,7 +55,6 @@ unpacked="$( (gzip -dc "$WORK/dist.tar.gz" 2> /dev/null || true) | head -c "$((M
 entries="$( (tar -tzf "$WORK/dist.tar.gz" 2> /dev/null || true) | head -n "$((MAX_ENTRIES + 1))" | wc -l)"
 ((entries <= MAX_ENTRIES)) || die "항목이 ${MAX_ENTRIES} 개를 넘는다"
 
-# 일반 파일과 디렉터리만 받는다. 링크·장치 파일, 절대 경로, '..' 가 든 항목은 풀기 전에 거절한다.
 listing="$(tar -tzvf "$WORK/dist.tar.gz")" || die "tar.gz 형식이 아니다"
 while IFS= read -r line; do
   [[ -z "$line" ]] && continue
@@ -91,12 +82,11 @@ fi
 # 정리와 되돌리기가 배포 순서로 보도록 빌드 시각 대신 배포 시각을 남긴다.
 touch "$target"
 
-# 새 링크를 만들고 rename 으로 바꿔 끼운다. 바꾸는 순간에도 current 가 없는 때가 없다.
+# rename 으로 바꿔 current 가 비는 순간이 없게 한다. 상대 경로라 컨테이너 안(/srv/admin)에서도 풀린다.
 ln -sfn "releases/$sha" "$ENV_DIR/current.new"
 mv -T "$ENV_DIR/current.new" "$ENV_DIR/current"
 log "$env → $sha"
 
-# 지금 쓰는 릴리스를 빼고 오래된 것부터 지운다.
 mapfile -t old < <(ls -1t "$RELEASES" | grep -E '^[0-9a-f]{40}$' | grep -vx "$sha" | tail -n +"$KEEP_RELEASES")
 for name in "${old[@]}"; do
   rm -rf "${RELEASES:?}/$name"

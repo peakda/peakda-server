@@ -5,7 +5,7 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 항목 | 값 |
 |---|---|
 | 서버 | OCI 오사카 `VM.Standard.A1.Flex` 2 OCPU / 12GB (ARM64), Ubuntu 24.04, 부트 200GB |
-| 같은 서버의 다른 서비스 | 마인크래프트(최대 5GB). peakda prod 는 compose 메모리 상한 합계 2,560MB |
+| 같은 서버의 다른 서비스 | 있음(최대 5GB). peakda prod 는 compose 메모리 상한 합계 2,560MB |
 | 구성 | Caddy(HTTPS) · 앱 · PostgreSQL 16 · Redis · Alloy(앱 지표·로그 수집), `/opt/peakda` (ubuntu 소유, 750) |
 | 관측 | Alloy → Grafana Cloud(`env="prod"`). 대시보드·알림은 `infra/grafana/apply.py`. 아래 "대시보드·알림" |
 | 이미지 | `ghcr.io/peakda/peakda-server:<커밋 SHA>` (ARM64) |
@@ -223,7 +223,7 @@ Grafana Cloud → Explore → Loki 데이터 소스(`grafanacloud-<스택>-logs`
 - 요청 ID 는 Caddy 가 요청마다 만들어 앱에 넘기고, 앱이 로그(`requestId`)와 응답 헤더 `X-Request-Id` 에 싣는다.
   클라이언트가 오류 화면에 이 값을 보여 주면 제보 하나로 바로 찾을 수 있다. `@Async` 작업(알림 발송·수동 잡)도 같은 ID 를 잇는다
 - 라벨은 `env`·`container`·`level` 만 있다. `request_id`·`logger`·`thread`·`status` 는 structured metadata 라 `|` 뒤에서 거른다
-- 같은 서버의 마인크래프트 로그는 보내지 않는다(compose 프로젝트 `peakda` 컨테이너만 수집)
+- 같은 서버의 다른 서비스 로그는 보내지 않는다(compose 프로젝트 `peakda` 컨테이너만 수집)
 - 외부로 나가는 로그에서 개인정보를 가린다. Caddy 접근 로그는 IP 를 /24(IPv6 /48) 대역까지만 남기고 쿼리의
   `lat`·`lng`·`min/maxLat`·`min/maxLng`·`email`·`code`·`state` 를 지운다(`Caddyfile`). 앱 로그는 토큰·OAuth 코드를 가리고
   좌표를 소수 둘째 자리(약 1km), 이메일을 첫 글자+도메인으로 줄인다(`SensitiveLogMasker`). PostgreSQL 느린 쿼리의

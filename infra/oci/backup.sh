@@ -1,10 +1,5 @@
 #!/bin/bash
-# PostgreSQL·Redis 백업. ubuntu 사용자의 crontab 이 6시간마다 실행한다.
-#   0 */6 * * * /opt/peakda/backup.sh >> /opt/peakda/logs/backup.log 2>&1
-#
-# OCI Object Storage 백업 버킷(.env 의 BACKUP_BUCKET)에 S3 호환 API 로 올린다.
-# 보관 기간은 버킷 수명 주기 규칙(30일)이 정한다. 여기서는 지우지 않는다.
-# 관리형 DB 의 시점 복구가 없으므로 이 주기(6시간)가 최대 유실 범위다.
+# PostgreSQL·Redis 를 .env 의 BACKUP_BUCKET 에 올린다. 주기(cron)와 보관 기간(버킷 수명 주기)은 operations.md.
 set -euo pipefail
 
 APP_DIR=/opt/peakda
@@ -23,7 +18,6 @@ TS="$(date -u +%Y%m%d-%H%M%S)"
 WORK="$(mktemp -d "$APP_DIR/data/backup.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
-# -Fc 는 자체 압축된 custom format 이다.
 log "pg_dump 시작"
 docker exec peakda-postgres pg_dump -U peakda -Fc --no-owner --no-acl peakda > "$WORK/peakda-$TS.dump"
 
@@ -32,8 +26,7 @@ log "Redis 스냅샷"
 docker exec peakda-redis sh -c 'redis-cli --rdb /tmp/backup.rdb > /dev/null && cat /tmp/backup.rdb && rm -f /tmp/backup.rdb' > "$WORK/redis-$TS.rdb"
 
 log "업로드: $(du -ch "$WORK"/* | tail -1 | cut -f1)"
-# 자격증명을 명령행(-e 키=값)으로 넘기면 같은 서버의 다른 사용자가 프로세스 목록에서 읽을 수 있다.
-# 600 권한의 임시 파일로 넘긴다. OCI S3 호환 API 는 새 체크섬 헤더를 받지 않아 필요할 때만 쓰게 한다.
+# 자격증명은 프로세스 목록에 보이지 않도록 600 파일로 넘긴다. OCI S3 호환 API 는 새 체크섬 헤더를 받지 않는다.
 umask 077
 cat > "$WORK/aws.env" << EOF
 AWS_ACCESS_KEY_ID=$(env_value STORAGE_ACCESS_KEY)
