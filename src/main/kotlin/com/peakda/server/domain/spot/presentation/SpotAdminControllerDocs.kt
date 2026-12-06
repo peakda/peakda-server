@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -41,7 +42,7 @@ interface SpotAdminControllerDocs {
         @RequestParam(name = "type", required = false) type: SpotType?,
         @Parameter(description = "true면 관리자가 숨긴 스팟만, false면 숨기지 않은 스팟만. 없으면 전체", example = "true")
         @RequestParam(name = "hiddenByAdmin", required = false) hiddenByAdmin: Boolean?,
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<SpotAdminResponse>>>
 
     @Operation(

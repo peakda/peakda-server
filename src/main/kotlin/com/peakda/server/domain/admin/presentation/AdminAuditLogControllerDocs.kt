@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.ModelAttribute
@@ -38,6 +39,6 @@ interface AdminAuditLogControllerDocs {
         @RequestParam(name = "targetId", required = false) targetId: Long?,
         @Parameter(description = "조치를 수행한 관리자 사용자 id", example = "7")
         @RequestParam(name = "adminId", required = false) adminId: Long?,
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<AdminAuditLogResponse>>>
 }

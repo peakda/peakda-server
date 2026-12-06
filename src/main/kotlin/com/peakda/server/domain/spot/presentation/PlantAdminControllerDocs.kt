@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -42,7 +43,7 @@ interface PlantAdminControllerDocs {
         @RequestParam(name = "status", required = false) status: PlantStatus?,
         @Parameter(description = "사용자가 제안한 식물만 조회", example = "true")
         @RequestParam(name = "suggestedOnly", defaultValue = "true") suggestedOnly: Boolean,
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<PlantAdminResponse>>>
 
     @Operation(
