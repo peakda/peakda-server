@@ -1,11 +1,6 @@
 #!/bin/bash
-# peakda prod 배포. GitHub Actions 가 배포 전용 SSH 키로 deploy-gate.sh 를 거쳐 호출한다.
-#
-#   사용법: deploy.sh <커밋 SHA> <GitHub actor>    (GITHUB_TOKEN 은 stdin 으로 받는다)
-#
-# 하는 일: 그 커밋의 서버 자산(compose·Caddyfile·미디어 캐시 설정·Alloy 설정·backup.sh) 반영 → GHCR 이미지 pull → 기동 → 헬스 확인.
-# 헬스체크가 실패하면 직전 이미지로 되돌린다. 이 파일과 deploy-gate.sh 는 스스로 바꾸지 않는다
-# (실행 중인 스크립트를 덮어쓰지 않기 위해서다. 바뀌면 operations.md 의 "스크립트 갱신" 대로 올린다).
+# 사용법: deploy.sh <커밋 SHA> <GitHub actor>    (GITHUB_TOKEN 은 stdin)
+# 실행 중에 덮어쓰지 않도록 이 파일과 deploy-gate.sh 는 자동 갱신하지 않는다(operations.md "스크립트 갱신").
 set -euo pipefail
 
 APP_DIR=/opt/peakda
@@ -57,6 +52,12 @@ for file in "${OPTIONAL_ASSETS[@]}"; do
   fetch_asset "$file" || { log "WARN: $file 을 받지 못해 있던 파일을 그대로 쓴다"; rm -f "$file.new"; }
 done
 chmod +x backup.sh.new
+
+# 같은 OCI 호스트의 개발 vhost를 운영 배포 후에도 유지한다.
+if [[ -r /opt/peakda-dev/Caddy.public ]]; then
+  printf '\n' >> Caddyfile.new
+  cat /opt/peakda-dev/Caddy.public >> Caddyfile.new
+fi
 
 # 잘못된 Caddyfile 이 디스크에 남으면 다음에 Caddy 가 재시작될 때(서버 재부팅 등) HTTPS 가 통째로 내려간다.
 # 아무것도 바꾸기 전에 떠 있는 Caddy 로 검증한다.

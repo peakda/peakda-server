@@ -31,6 +31,7 @@ class OAuth2AuthenticationSuccessHandler(
     private val authorizationCodeService: AuthorizationCodeService,
     private val appLoginProperties: AppLoginProperties,
     private val oAuth2AuthenticationFailureHandler: OAuth2AuthenticationFailureHandler,
+    private val adminLoginRedirect: AdminLoginRedirect,
 ) : AuthenticationSuccessHandler {
 
     private val log = LoggerFactory.getLogger(this::class.java)
@@ -56,7 +57,7 @@ class OAuth2AuthenticationSuccessHandler(
             }
 
             if (clientKind == OAuth2ClientKind.ADMIN) {
-                AdminLoginRedirect.sendError(response, AdminLoginRedirect.SIGNUP_REQUIRED)
+                adminLoginRedirect.sendError(response, AdminLoginRedirect.SIGNUP_REQUIRED)
                 return
             }
 
@@ -117,7 +118,7 @@ class OAuth2AuthenticationSuccessHandler(
 
         // 백오피스는 웹과 같은 쿠키로 인증하므로 발급은 같고, 돌아갈 곳만 다르다.
         if (clientKind == OAuth2ClientKind.ADMIN) {
-            AdminLoginRedirect.sendHome(response)
+            adminLoginRedirect.sendHome(response)
             return
         }
         response.sendRedirect(redirectUri)

@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -48,7 +49,7 @@ interface LaunchAlertAdminControllerDocs {
         @RequestParam(name = "platform", defaultValue = "IOS") platform: LaunchAlertPlatform,
         @Parameter(description = "이메일 검색어 (부분일치)", example = "xxx.com")
         @RequestParam(name = "email", required = false) email: String?,
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<LaunchAlertSubscriptionResponse>>>
 
     @Operation(
@@ -81,7 +82,7 @@ interface LaunchAlertAdminControllerDocs {
     )
     @GetMapping("/dispatches")
     fun dispatches(
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<LaunchAlertDispatchResponse>>>
 
     @Operation(

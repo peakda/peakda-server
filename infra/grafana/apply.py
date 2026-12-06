@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """peakda prod 대시보드·알림을 Grafana Cloud 에 반영한다. 정의는 이 파일이 원본이다.
 
-    PEAKDA_ALERT_EMAILS=<받을 메일>[,<메일>] infra/grafana/apply.py            # 반영
+    GRAFANA_URL=https://<스택>.grafana.net PEAKDA_ALERT_EMAILS=<받을 메일>[,<메일>] infra/grafana/apply.py   # 반영
     infra/grafana/apply.py --dry-run [--out <디렉터리>]                        # JSON 만 만든다
 
 토큰: ~/.config/peakda/grafana-token (서비스 계정, Admin). 다른 경로는 GRAFANA_TOKEN_FILE.
@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-GRAFANA_URL = os.environ.get("GRAFANA_URL", "https://tealbalcony3113.grafana.net")
+GRAFANA_URL = os.environ.get("GRAFANA_URL", "").rstrip("/")
 TOKEN_FILE = os.environ.get("GRAFANA_TOKEN_FILE", os.path.expanduser("~/.config/peakda/grafana-token"))
 
 FOLDER_UID = "peakda"
@@ -197,7 +197,7 @@ HTTP_5XX = f'sum(rate(http_server_requests_seconds_count{{{APP}, uri!~"/actuator
 HEAP = (f'sum(jvm_memory_used_bytes{{{APP}, area="heap"}}) / '
         f'sum(jvm_memory_max_bytes{{{APP}, area="heap"}})')
 
-# 서버(호스트) 지표. 같은 서버에 마인크래프트가 돌아 앱 지표만으로는 메모리 부족이 드러나지 않는다.
+# 서버(호스트) 지표. 같은 서버의 다른 서비스가 메모리를 쓰면 앱 지표만으로는 드러나지 않는다.
 HOST = f'{E}, job="host"'
 HOST_MEM_AVAILABLE = f'max(node_memory_MemAvailable_bytes{{{HOST}}}) / max(node_memory_MemTotal_bytes{{{HOST}}})'
 HOST_DISK_USED = (f'1 - max(node_filesystem_avail_bytes{{{HOST}, mountpoint="/"}}) / '
@@ -275,7 +275,7 @@ def overview():
     host_mem = stat(
         "서버 메모리 여유", prom(HOST_MEM_AVAILABLE, instant=True), unit="percentunit", decimals=0,
         thresholds=steps((0.1, "yellow"), (0.2, "green"), base="red"), no_value="수집 끊김",
-        description="서버 전체(마인크래프트 포함)의 사용 가능 메모리 비율.",
+        description="서버 전체(다른 서비스 포함)의 사용 가능 메모리 비율.",
     )
     host_disk = stat(
         "루트 디스크 사용률", prom(HOST_DISK_USED, instant=True), unit="percentunit", decimals=0,
@@ -494,7 +494,7 @@ def alert_rules():
              "힙 사용률이 10분째 90% 를 넘었다. OOM 직전일 수 있다.",
              threshold=("gt", 0.9), for_="10m", link_url="/d/peakda-overview"),
         rule("peakda-host-memory", "서버 메모리 여유 10% 미만", "경고", HOST_MEM_AVAILABLE,
-             "서버 사용 가능 메모리가 10분째 10% 미만이다. 마인크래프트와 peakda 컨테이너 메모리를 본다(docker stats).",
+             "서버 사용 가능 메모리가 10분째 10% 미만이다. 서버의 다른 서비스와 peakda 컨테이너 메모리를 본다(docker stats).",
              # 마운트가 빠지는 등으로 메모리 지표가 끊겨도 알 수 있게 데이터가 없으면 울린다.
              threshold=("lt", 0.1), for_="10m", no_data="Alerting", link_url="/d/peakda-overview"),
         rule("peakda-host-disk", "루트 디스크 85% 초과", "경고", HOST_DISK_USED,
@@ -619,6 +619,8 @@ def main():
                 json.dump(value, f, ensure_ascii=False, indent=2)
         print(f"{args.out} 에 썼다")
         return
+    if not GRAFANA_URL:
+        sys.exit("GRAFANA_URL 에 스택 주소(https://<스택>.grafana.net)를 넣는다")
     if not emails:
         sys.exit("PEAKDA_ALERT_EMAILS 에 알림 받을 메일을 넣는다")
     with open(TOKEN_FILE) as f:

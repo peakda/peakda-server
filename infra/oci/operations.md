@@ -5,13 +5,15 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 항목 | 값 |
 |---|---|
 | 서버 | OCI 오사카 `VM.Standard.A1.Flex` 2 OCPU / 12GB (ARM64), Ubuntu 24.04, 부트 200GB |
-| 같은 서버의 다른 서비스 | 마인크래프트(최대 5GB). peakda prod 는 compose 메모리 상한 합계 2,560MB |
+| 같은 서버의 다른 서비스 | 있음(최대 5GB). peakda prod 는 compose 메모리 상한 합계 2,560MB |
 | 구성 | Caddy(HTTPS) · 앱 · PostgreSQL 16 · Redis · Alloy(앱 지표·로그 수집), `/opt/peakda` (ubuntu 소유, 750) |
-| 관측 | Alloy → Grafana Cloud(<https://tealbalcony3113.grafana.net>, `env="prod"`). 대시보드·알림은 `infra/grafana/apply.py`. 아래 "대시보드·알림" |
+| 관측 | Alloy → Grafana Cloud(`env="prod"`). 대시보드·알림은 `infra/grafana/apply.py`. 아래 "대시보드·알림" |
 | 이미지 | `ghcr.io/peakda/peakda-server:<커밋 SHA>` (ARM64) |
 | 배포 | `.github/workflows/deploy-prod-oci.yml` → SSH(배포 전용 키, `deploy-gate.sh` 로만 실행) → `deploy.sh` |
 | 미디어 | OCI Object Storage `peakda-prod-media`(공개 읽기). `cdn.peakda.com` → Caddy → `media-cache`(nginx 디스크 캐시 2GB) → Object Storage |
 | 미니게임 | `play.peakda.com` → Caddy → Cloudflare Workers `play-peakda.peakda.workers.dev`(웹소켓 `/ws` 포함). 게임 코드·배포는 별도 프로젝트 |
+| 관리자 화면 | `admin.peakda.com`·`admin-dev.peakda.com` → Caddy 정적 서빙(`/opt/peakda/admin`). 아래 "관리자 화면" |
+| 개발 서버 | `api-dev.peakda.com` 블록은 `/opt/peakda-dev/Caddy.public` 에 있고, 운영 배포가 Caddyfile 에 덧붙여 함께 검증한다 |
 | 백업 | 6시간마다 PostgreSQL 덤프·Redis 스냅샷 → `peakda-prod-backup`(30일 보관) |
 | DNS | 가비아 DNS (등록처와 같은 곳) |
 
@@ -20,7 +22,8 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 파일 | 출처 | 비고 |
 |---|---|---|
 | `docker-compose.yml`, `Caddyfile`, `media-cache.conf.template`, `alloy-config.alloy`, `backup.sh` | 배포 때 그 커밋에서 자동 갱신 | |
-| `deploy.sh`, `deploy-gate.sh` | 수동 복사 | 실행 중 덮어쓰지 않기 위해 자동 갱신하지 않는다 |
+| `deploy.sh`, `deploy-gate.sh`, `deploy-admin-gate.sh` | 수동 복사 | 실행 중 덮어쓰지 않기 위해 자동 갱신하지 않는다 |
+| `admin/<prod\|dev>/` | `deploy-admin-gate.sh` | 관리자 화면 릴리스(`releases/<sha>`)와 `current` 링크 |
 | `.env` | `render-env.sh` 로 생성 | 권한 600. `APP_IMAGE` 줄만 `deploy.sh` 가 관리한다 |
 | `data/`, `logs/` | 서버 | PostgreSQL·Redis 데이터, 백업 로그 |
 
@@ -28,7 +31,7 @@ Always Free 범위를 지킨다. 새 자원을 만들 때는 예산 알림과 �
 
 ## 1. 초기 설정 (다운타임 없음)
 
-명령은 저장소 루트에서 실행한다. `HOST=129.225.200.201`
+명령은 저장소 루트에서 실행한다. `HOST=<prod 서버 IP>` (GitHub `production` 환경 변수 `OCI_HOST` 와 같은 값)
 
 ### 1-1. 서버 파일
 
@@ -73,12 +76,12 @@ oci iam customer-secret-key create --user-id <user OCID> --display-name peakda-p
 
 ```sh
 MEDIA=~/peakda-media    # 저장소 밖
-aws s3 sync s3://peakda-prod-media-421438965126 $MEDIA
+aws s3 sync s3://peakda-prod-media-<AWS 계정 ID> $MEDIA
 AWS_ACCESS_KEY_ID=<key> AWS_SECRET_ACCESS_KEY=<secret> AWS_REQUEST_CHECKSUM_CALCULATION=when_required \
   aws s3 sync $MEDIA s3://peakda-prod-media --region ap-osaka-1 \
   --endpoint-url https://$NS.compat.objectstorage.ap-osaka-1.oraclecloud.com
 # 양쪽 개수·총 크기가 같아야 한다
-aws s3 ls s3://peakda-prod-media-421438965126 --recursive --summarize | tail -2
+aws s3 ls s3://peakda-prod-media-<AWS 계정 ID> --recursive --summarize | tail -2
 oci os object list -bn peakda-prod-media --all --query 'length(data)'
 ```
 
@@ -103,7 +106,7 @@ ssh ubuntu@$HOST '(crontab -l 2>/dev/null; echo "0 */6 * * * /opt/peakda/backup.
 
 ### 1-6. DNS 를 가비아로 (전파에 최대 48시간)
 
-1. 가비아 DNS 관리 툴에 Route53 레코드(`aws route53 list-resource-record-sets --hosted-zone-id Z0047731D5LTIA2YFLB8`)를
+1. 가비아 DNS 관리 툴에 Route53 레코드(`aws route53 list-resource-record-sets --hosted-zone-id <hosted-zone-id>`)를
    **지금 대상 그대로** 옮긴다. `api` 는 ALB DNS 이름으로 CNAME, `cdn` 은 CloudFront 도메인으로 CNAME, apex·www 는 Vercel 값.
    ACM 검증용 CNAME 은 옮기지 않는다. TTL 은 가비아가 허용하는 가장 짧은 값으로 둔다(컷오버·롤백 반영 속도를 정한다)
 2. 가비아에서 도메인 네임서버를 Route53 에서 가비아 DNS 로 바꾼다
@@ -141,13 +144,13 @@ docker build -f /tmp/mig/infra/scripts/Dockerfile.data-migration --build-arg PG_
 docker run --rm --network host -v /tmp/out:/work/out -e SOURCE_PGHOST -e SOURCE_PGUSER -e SOURCE_PGPASSWORD \
   -e SOURCE_PGSSLMODE -e SOURCE_REDIS_URL peakda-data-migration export --dir /work/out
 # 마지막 줄의 --expect-sums 값을 적어 둔다. 산출물은 S3 를 거쳐 로컬로 받는다
-aws s3 cp /tmp/out s3://peakda-dev-storage-421438965126/postgres/oci-cutover/ --recursive
+aws s3 cp /tmp/out s3://peakda-dev-storage-<AWS 계정 ID>/postgres/oci-cutover/ --recursive
 ```
 
 2-4. OCI 서버에서 import
 
 ```sh
-aws s3 cp s3://peakda-dev-storage-421438965126/postgres/oci-cutover/ ~/peakda-mig/ --recursive
+aws s3 cp s3://peakda-dev-storage-<AWS 계정 ID>/postgres/oci-cutover/ ~/peakda-mig/ --recursive
 scp -r ~/peakda-mig ubuntu@$HOST:/opt/peakda/data/migration
 ssh ubuntu@$HOST
   git clone --depth 1 -b feature/117 https://github.com/peakda/peakda-server.git /tmp/mig
@@ -199,12 +202,12 @@ docker run --rm --network host -v /tmp/out:/work/out -e SOURCE_PGHOST -e SOURCE_
 | 수집기 상태 | `ssh ubuntu@$HOST 'cd /opt/peakda && docker compose logs --tail 50 alloy'` (warn 이상만 찍힌다) |
 | DB 접속 | `ssh -L 15432:127.0.0.1:5432 ubuntu@$HOST` 후 `psql -h 127.0.0.1 -p 15432 -U peakda peakda` |
 | 백업 확인 | `oci os object list -bn peakda-prod-backup --all --query 'data[-4:].name'` |
-| 스크립트 갱신 | `deploy.sh`·`deploy-gate.sh` 가 바뀌면 **그 커밋을 배포하기 전에** 1-1 의 `scp` 를 다시 한다 |
+| 스크립트 갱신 | `deploy.sh`·`deploy-gate.sh`·`deploy-admin-gate.sh` 가 바뀌면 **그 커밋을 배포하기 전에** 1-1(관리자 게이트는 "관리자 화면" 2)의 `scp` 를 다시 한다 |
 | 설정 반영 | 배포가 `Caddyfile`·`media-cache.conf.template`·`alloy-config.alloy` 를 받아 반영한다. Caddyfile 은 쓰기 전에 검증하고 틀리면 배포를 멈춘다. 반영에 성공한 설정만 `/opt/peakda/.applied/` 에 해시로 남겨, 반영 전에 실패한 배포를 다시 돌려도 빠지지 않는다. 이 기록이 없는 첫 배포에서는 Caddy reload 와 미디어 캐시·수집기 재시작이 한 번씩 일어난다(cdn 이 몇 초 끊길 수 있다) |
 
 ### 로그 보기 (Grafana Cloud)
 
-Grafana Cloud → Explore → Loki 데이터 소스(`grafanacloud-tealbalcony3113-logs`)에서 시간 범위를 고르고 아래 쿼리를 쓴다.
+Grafana Cloud → Explore → Loki 데이터 소스(`grafanacloud-<스택>-logs`)에서 시간 범위를 고르고 아래 쿼리를 쓴다.
 보존 기간은 스택 설정상 31일이다(무료 플랜 안내는 14일). 운영 개요 대시보드의 "요청 ID" 칸에 값을 넣어도 된다.
 컨테이너 json-file 로그는 배포로 컨테이너가 바뀌면 지워지지만 Loki 로 이미 보낸 로그는 남는다.
 
@@ -220,7 +223,7 @@ Grafana Cloud → Explore → Loki 데이터 소스(`grafanacloud-tealbalcony311
 - 요청 ID 는 Caddy 가 요청마다 만들어 앱에 넘기고, 앱이 로그(`requestId`)와 응답 헤더 `X-Request-Id` 에 싣는다.
   클라이언트가 오류 화면에 이 값을 보여 주면 제보 하나로 바로 찾을 수 있다. `@Async` 작업(알림 발송·수동 잡)도 같은 ID 를 잇는다
 - 라벨은 `env`·`container`·`level` 만 있다. `request_id`·`logger`·`thread`·`status` 는 structured metadata 라 `|` 뒤에서 거른다
-- 같은 서버의 마인크래프트 로그는 보내지 않는다(compose 프로젝트 `peakda` 컨테이너만 수집)
+- 같은 서버의 다른 서비스 로그는 보내지 않는다(compose 프로젝트 `peakda` 컨테이너만 수집)
 - 외부로 나가는 로그에서 개인정보를 가린다. Caddy 접근 로그는 IP 를 /24(IPv6 /48) 대역까지만 남기고 쿼리의
   `lat`·`lng`·`min/maxLat`·`min/maxLng`·`email`·`code`·`state` 를 지운다(`Caddyfile`). 앱 로그는 토큰·OAuth 코드를 가리고
   좌표를 소수 둘째 자리(약 1km), 이메일을 첫 글자+도메인으로 줄인다(`SensitiveLogMasker`). PostgreSQL 느린 쿼리의
@@ -249,7 +252,7 @@ Grafana Cloud → Explore → Loki 데이터 소스(`grafanacloud-tealbalcony311
 
 ```sh
 # 반영. 토큰은 ~/.config/peakda/grafana-token (서비스 계정 peakda-provisioning, Admin)
-PEAKDA_ALERT_EMAILS=<받을 메일>[,<메일>] infra/grafana/apply.py
+GRAFANA_URL=https://<스택>.grafana.net PEAKDA_ALERT_EMAILS=<받을 메일>[,<메일>] infra/grafana/apply.py
 infra/grafana/apply.py --dry-run     # 반영하지 않고 build/grafana 에 JSON 만 만든다
 ```
 
@@ -263,8 +266,8 @@ infra/grafana/apply.py --dry-run     # 반영하지 않고 build/grafana 에 JSO
 
 ### Grafana Cloud 연결
 
-Loki·Mimir 주소와 사용자 ID 는 스택 고유 값이다. 토큰은 grafana.com 의 Access Policy `peakda-prod-collector`
-(realm: `tealbalcony3113` 스택, scope: `metrics:write`·`logs:write`)에서 발급한다. 토큰 원본은 서버 `.env` 와 발급한 사람의
+Loki·Mimir 주소와 사용자 ID 는 스택 고유 값이라 저장소에 두지 않는다. grafana.com → 스택 → Prometheus·Loki 의 Details 에서 본다. 토큰은 grafana.com 의 Access Policy `peakda-prod-collector`
+(realm: peakda 스택, scope: `metrics:write`·`logs:write`)에서 발급한다. 토큰 원본은 서버 `.env` 와 발급한 사람의
 `~/.config/peakda/grafana-collector-token`(600) 뿐이고 저장소·AWS 에는 두지 않는다. 잃어버리면 같은 정책에서 새로 발급한다.
 
 ```sh
@@ -276,10 +279,10 @@ scp infra/oci/deploy.sh ubuntu@$HOST:/opt/peakda/ && ssh ubuntu@$HOST 'chmod 750
 #    pbpaste > ~/.config/peakda/grafana-collector-token && chmod 600 ~/.config/peakda/grafana-collector-token
 KEY="$(cat ~/.config/peakda/grafana-collector-token)"
 ssh ubuntu@$HOST 'cd /opt/peakda && umask 077 && t=$(mktemp .env.XXXXXX) && { grep -v "^GRAFANA_CLOUD_" .env; cat; } > "$t" && mv "$t" .env' << EOF
-GRAFANA_CLOUD_PROM_URL=https://prometheus-prod-49-prod-ap-northeast-0.grafana.net/api/prom/push
-GRAFANA_CLOUD_PROM_USER=3408100
-GRAFANA_CLOUD_LOKI_URL=https://logs-prod-030.grafana.net/loki/api/v1/push
-GRAFANA_CLOUD_LOKI_USER=1699725
+GRAFANA_CLOUD_PROM_URL=<Prometheus remote write 주소>
+GRAFANA_CLOUD_PROM_USER=<Prometheus 사용자 ID>
+GRAFANA_CLOUD_LOKI_URL=<Loki push 주소>
+GRAFANA_CLOUD_LOKI_USER=<Loki 사용자 ID>
 GRAFANA_CLOUD_API_KEY=$KEY
 EOF
 unset KEY
@@ -370,6 +373,63 @@ ssh ubuntu@$HOST 'cd /opt/peakda && docker compose up -d app'
   저장해 둔 애플 리프레시 토큰은 키와 묶여 있지 않아 그대로 폐기할 수 있다
 - 탈퇴 때 애플 폐기 호출이 실패하면 `Apple token revoke failed` 로그가 남고 `apple_tokens` 행이 지워지지 않는다
 - `render-env.sh`(1-4)로 `.env` 를 다시 만들면 `APPLE_*` 가 빠진다. 그 뒤에는 2 를 다시 한다
+
+### 관리자 화면 (peakda-admin)
+
+관리자 화면은 `peakda/peakda-admin` 저장소의 정적 빌드다. 같은 Caddy 가 `admin.peakda.com`(prod)·`admin-dev.peakda.com`(dev)으로
+`/opt/peakda/admin/<prod|dev>/current` 를 서빙하고, 화면은 API(`api.peakda.com`·`api-dev.peakda.com`)를 CORS 로 직접 부른다.
+배포는 peakda-admin 의 워크플로가 빌드를 tar 로 묶어 `deploy-admin-gate.sh` 로 보낸다. 게이트는 `releases/<sha>` 에 풀고
+`current` 링크를 바꾸며 최근 5개만 남긴다. 컨테이너는 늘지 않는다.
+
+1. 가비아 DNS 에 `admin`·`admin-dev` A 레코드(서버 IP)를 넣는다. Caddy 가 첫 요청 전에 인증서를 받으므로 2 보다 먼저 한다
+2. 디렉터리와 게이트를 둔다. **Caddyfile·compose 에 admin 이 들어간 커밋을 배포하기 전에** 한다.
+   디렉터리가 없으면 compose 가 root 소유로 만들어 게이트(ubuntu)가 쓰지 못한다.
+   그 커밋의 첫 운영 배포는 Caddy 마운트가 바뀌어 컨테이너를 다시 만든다. api·cdn·play·api-dev 가 몇 초 끊기고
+   열린 웹소켓(play `/ws`)이 끊기므로 사용이 적은 시간에 배포한다
+
+```sh
+ssh ubuntu@$HOST 'mkdir -p /opt/peakda/admin/prod/releases /opt/peakda/admin/dev/releases'
+scp infra/oci/deploy-admin-gate.sh ubuntu@$HOST:/opt/peakda/ && ssh ubuntu@$HOST 'chmod 750 /opt/peakda/deploy-admin-gate.sh'
+```
+
+3. 환경마다 배포 키를 만든다. authorized_keys 의 인자로 그 키가 배포할 환경을 묶어, dev 키로는 prod 화면을 바꿀 수 없다
+
+```sh
+for env in prod dev; do
+  ssh-keygen -t ed25519 -N '' -C peakda-admin-deploy-$env -f ~/.ssh/peakda_admin_$env
+  ssh ubuntu@$HOST "echo 'restrict,command=\"/opt/peakda/deploy-admin-gate.sh $env\" $(cat ~/.ssh/peakda_admin_$env.pub)' >> ~/.ssh/authorized_keys"
+done
+# GitHub 환경 이름은 peakda-admin 워크플로에 맞춘다. 호스트 키는 1-2 처럼 지문을 확인한 뒤 등록한다
+gh secret set OCI_ADMIN_DEPLOY_SSH_KEY -R peakda/peakda-admin --env production < ~/.ssh/peakda_admin_prod
+gh secret set OCI_ADMIN_DEPLOY_SSH_KEY -R peakda/peakda-admin --env development < ~/.ssh/peakda_admin_dev
+for env in production development; do
+  ssh-keyscan -t ed25519 $HOST 2>/dev/null | gh secret set OCI_SSH_KNOWN_HOSTS -R peakda/peakda-admin --env $env
+  gh variable set OCI_HOST -R peakda/peakda-admin --env $env --body $HOST
+done
+rm ~/.ssh/peakda_admin_prod ~/.ssh/peakda_admin_dev   # GitHub 에만 남긴다
+```
+
+4. 두 환경 `.env` 의 `CORS_ALLOWED_ORIGINS` 끝에 관리자 주소를 쉼표로 덧붙이고 앱을 다시 띄운다.
+   prod(`/opt/peakda/.env`)에는 `https://admin.peakda.com`, dev(`/opt/peakda-dev/.env`)에는 `https://admin-dev.peakda.com`.
+   dev `.env` 는 값이 작은따옴표로 묶여 있으니 따옴표 안에 넣는다
+5. 로그인 후 돌아갈 곳을 바꾼다. dev 는 화면을 확인하기 전에, prod 는 전환할 때 넣고 앱을 다시 띄운다.
+   넣지 않으면 기본값 `/admin/index.html`(서버가 그리는 기존 백오피스)로 돌아간다.
+   `ADMIN_BASE_URL=` 처럼 빈 값으로 두면 앱이 뜨지 않는다. 되돌릴 때는 줄을 지운다
+
+```sh
+# dev 예. prod 는 /opt/peakda/.env 에 ADMIN_BASE_URL=https://admin.peakda.com/
+ssh ubuntu@$HOST "cd /opt/peakda-dev && grep -q '^ADMIN_BASE_URL=' .env || echo \"ADMIN_BASE_URL='https://admin-dev.peakda.com/'\" >> .env"
+```
+
+- 확인: `curl -sI https://admin.peakda.com/` 가 200·`Cache-Control: no-cache`, 화면에서 소셜 로그인 후 관리자 화면으로 돌아오는지 본다
+- 되돌리기: 서버에서 이전 릴리스로 링크만 바꾼다. Caddy 재시작은 필요 없다
+
+```sh
+ssh ubuntu@$HOST 'cd /opt/peakda/admin/prod && ls -1t releases'   # 이전 SHA 확인
+ssh ubuntu@$HOST 'cd /opt/peakda/admin/prod && ln -sfn releases/<이전 SHA> current.new && mv -T current.new current'
+```
+
+- `render-env.sh`(1-4)로 `.env` 를 다시 만들면 `ADMIN_BASE_URL` 과 덧붙인 CORS 주소가 빠진다. 그 뒤에는 4·5 를 다시 한다
 
 ### 백업 복원
 
