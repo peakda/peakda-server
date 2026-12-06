@@ -1,6 +1,8 @@
 #!/bin/bash
-# 관리자 화면(peakda-admin 저장소의 정적 빌드) 배포 전용 SSH 키의 forced command. authorized_keys 에서 이렇게 묶는다.
-#   restrict,command="/opt/peakda/deploy-admin-gate.sh" ssh-ed25519 AAAA... peakda-admin-deploy
+# 관리자 화면(peakda-admin 저장소의 정적 빌드) 배포 전용 SSH 키의 forced command. 환경마다 키를 따로 두고
+# authorized_keys 에서 그 키가 배포할 수 있는 환경을 인자로 묶는다. dev 키가 새도 prod 화면은 바꿀 수 없다.
+#   restrict,command="/opt/peakda/deploy-admin-gate.sh prod" ssh-ed25519 AAAA... peakda-admin-deploy-prod
+#   restrict,command="/opt/peakda/deploy-admin-gate.sh dev" ssh-ed25519 AAAA... peakda-admin-deploy-dev
 #
 # "deploy-admin <prod|dev> <40자리 커밋 SHA>" 만 받는다. 빌드 결과(dist 안의 파일)를 tar.gz 로 묶어 stdin 으로 보낸다.
 #   tar -C dist -czf - . | ssh peakda-admin "deploy-admin prod <sha>"
@@ -20,10 +22,14 @@ die() {
   exit 1
 }
 
+ALLOWED_ENV="${1:-}"
+[[ "$ALLOWED_ENV" =~ ^(prod|dev)$ ]] || die "authorized_keys 의 command 에 이 키가 배포할 환경(prod|dev)을 적는다"
+
 read -r cmd env sha extra <<< "${SSH_ORIGINAL_COMMAND:-}"
 if [[ "$cmd" != deploy-admin || ! "${env:-}" =~ ^(prod|dev)$ || ! "${sha:-}" =~ ^[0-9a-f]{40}$ || -n "${extra:-}" ]]; then
   die "허용되지 않은 명령이다: deploy-admin <prod|dev> <sha> 만 받는다"
 fi
+[[ "$env" == "$ALLOWED_ENV" ]] || die "이 키는 $ALLOWED_ENV 만 배포할 수 있다"
 
 ENV_DIR="$ADMIN_DIR/$env"
 RELEASES="$ENV_DIR/releases"
