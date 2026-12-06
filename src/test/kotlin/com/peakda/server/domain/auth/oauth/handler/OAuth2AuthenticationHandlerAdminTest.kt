@@ -165,6 +165,43 @@ class OAuth2AuthenticationHandlerAdminTest {
     }
 
     @Test
+    fun `분리한 관리자 화면에서 시작한 로그인은 그 화면으로, 서버 백오피스에서 시작한 로그인은 기존 화면으로 돌아간다`() {
+        val properties = AdminLoginProperties(webBaseUrl = ADMIN_SPA_URL)
+        val adminFailureHandler = failureHandler(properties)
+        val adminSuccessHandler = successHandler(properties, adminFailureHandler)
+        val user = user()
+        `when`(tokenIssueService.issue(sameUser(user), anyDevice())).thenReturn(TOKENS)
+
+        val web = MockHttpServletResponse()
+        adminSuccessHandler.onAuthenticationSuccess(callback(ADMIN_WEB_STATE), web, authentication(PrincipalDetails(user)))
+        val legacy = MockHttpServletResponse()
+        adminSuccessHandler.onAuthenticationSuccess(callback(ADMIN_STATE), legacy, authentication(PrincipalDetails(user)))
+        val signupRequired = MockHttpServletResponse()
+        adminSuccessHandler.onAuthenticationSuccess(
+            callback(ADMIN_WEB_STATE),
+            signupRequired,
+            authentication(OAuth2SignupPrincipal(signupSession())),
+        )
+        val failure = MockHttpServletResponse()
+        adminFailureHandler.onAuthenticationFailure(callback(ADMIN_WEB_STATE), failure, BadCredentialsException("denied"))
+
+        assertThat(web.redirectedUrl).isEqualTo(ADMIN_SPA_URL)
+        assertThat(legacy.redirectedUrl).isEqualTo("/admin/index.html")
+        assertThat(signupRequired.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=SIGNUP_REQUIRED")
+        assertThat(failure.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=LOGIN_FAILED")
+    }
+
+    @Test
+    fun `분리한 관리자 화면 주소가 비어 있으면 기존 백오피스로 돌아간다`() {
+        val properties = AdminLoginProperties(webBaseUrl = "")
+        val response = MockHttpServletResponse()
+
+        failureHandler(properties).onAuthenticationFailure(callback(ADMIN_WEB_STATE), response, BadCredentialsException("denied"))
+
+        assertThat(response.redirectedUrl).isEqualTo("/admin/index.html?error=LOGIN_FAILED")
+    }
+
+    @Test
     fun `관리자 화면 주소는 같은 서버 경로나 http(s) 절대 주소만 받는다`() {
         assertThatThrownBy { AdminLoginProperties(baseUrl = "//evil.example.com/") }
             .isInstanceOf(IllegalArgumentException::class.java)
@@ -175,6 +212,8 @@ class OAuth2AuthenticationHandlerAdminTest {
         assertThatThrownBy { AdminLoginProperties(baseUrl = "javascript:alert(1)") }
             .isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy { AdminLoginProperties(baseUrl = "admin.peakda.com") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(webBaseUrl = "//evil.example.com/") }
             .isInstanceOf(IllegalArgumentException::class.java)
     }
 
@@ -211,6 +250,7 @@ class OAuth2AuthenticationHandlerAdminTest {
         private const val ADMIN_SPA_URL = "https://admin.peakda.com/"
         private const val WEB_STATE = "random-state"
         private const val ADMIN_STATE = "random-state.admin"
+        private const val ADMIN_WEB_STATE = "random-state.admin-web"
         private val TOKENS = TokenResponse(
             tokenType = "Bearer",
             accessToken = "access",

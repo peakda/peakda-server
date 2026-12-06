@@ -129,6 +129,7 @@ app:
   # 백오피스에서 시작한 소셜 로그인이 돌아갈 첫 화면. 분리한 관리자 화면으로 전환할 때 절대 주소로 바꾼다.
   admin:
     base-url: ${ADMIN_BASE_URL:/admin/index.html}
+    web-base-url: ${ADMIN_WEB_BASE_URL:}
   oauth2:
     redirect-uri: ${OAUTH2_REDIRECT_URI}
     app:
