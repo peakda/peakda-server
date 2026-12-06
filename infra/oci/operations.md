@@ -383,7 +383,9 @@ ssh ubuntu@$HOST 'cd /opt/peakda && docker compose up -d app'
 
 1. 가비아 DNS 에 `admin`·`admin-dev` A 레코드(서버 IP)를 넣는다. Caddy 가 첫 요청 전에 인증서를 받으므로 2 보다 먼저 한다
 2. 디렉터리와 게이트를 둔다. **Caddyfile·compose 에 admin 이 들어간 커밋을 배포하기 전에** 한다.
-   디렉터리가 없으면 compose 가 root 소유로 만들어 게이트(ubuntu)가 쓰지 못한다
+   디렉터리가 없으면 compose 가 root 소유로 만들어 게이트(ubuntu)가 쓰지 못한다.
+   그 커밋의 첫 운영 배포는 Caddy 마운트가 바뀌어 컨테이너를 다시 만든다. api·cdn·play·api-dev 가 몇 초 끊기고
+   열린 웹소켓(play `/ws`)이 끊기므로 사용이 적은 시간에 배포한다
 
 ```sh
 ssh ubuntu@$HOST 'mkdir -p /opt/peakda/admin/prod/releases /opt/peakda/admin/dev/releases'
@@ -411,7 +413,8 @@ rm ~/.ssh/peakda_admin_prod ~/.ssh/peakda_admin_dev   # GitHub 에만 남긴다
    prod(`/opt/peakda/.env`)에는 `https://admin.peakda.com`, dev(`/opt/peakda-dev/.env`)에는 `https://admin-dev.peakda.com`.
    dev `.env` 는 값이 작은따옴표로 묶여 있으니 따옴표 안에 넣는다
 5. 로그인 후 돌아갈 곳을 바꾼다. dev 는 화면을 확인하기 전에, prod 는 전환할 때 넣고 앱을 다시 띄운다.
-   넣지 않으면 기본값 `/admin/index.html`(서버가 그리는 기존 백오피스)로 돌아간다
+   넣지 않으면 기본값 `/admin/index.html`(서버가 그리는 기존 백오피스)로 돌아간다.
+   `ADMIN_BASE_URL=` 처럼 빈 값으로 두면 앱이 뜨지 않는다. 되돌릴 때는 줄을 지운다
 
 ```sh
 # dev 예. prod 는 /opt/peakda/.env 에 ADMIN_BASE_URL=https://admin.peakda.com/
