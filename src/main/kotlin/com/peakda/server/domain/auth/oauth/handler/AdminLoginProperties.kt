@@ -17,7 +17,9 @@ data class AdminLoginProperties(
         }
     }
 
-    private fun isSameServerPath(value: String) = value.startsWith("/") && !value.startsWith("//")
+    // 브라우저는 `/\host` 를 `//host`(다른 사이트)로 읽으므로 역슬래시도 막는다.
+    private fun isSameServerPath(value: String) =
+        value.startsWith("/") && !value.startsWith("//") && !value.contains('\\')
 
     private fun isHttpUrl(value: String) = value.startsWith("https://") || value.startsWith("http://")
 }

@@ -168,6 +168,10 @@ class OAuth2AuthenticationHandlerAdminTest {
     fun `관리자 화면 주소는 같은 서버 경로나 http(s) 절대 주소만 받는다`() {
         assertThatThrownBy { AdminLoginProperties(baseUrl = "//evil.example.com/") }
             .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(baseUrl = "/\\evil.example.com/") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(baseUrl = "") }
+            .isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy { AdminLoginProperties(baseUrl = "javascript:alert(1)") }
             .isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy { AdminLoginProperties(baseUrl = "admin.peakda.com") }
