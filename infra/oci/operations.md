@@ -7,7 +7,7 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 서버 | OCI 오사카 `VM.Standard.A1.Flex` 2 OCPU / 12GB (ARM64), Ubuntu 24.04, 부트 200GB |
 | 같은 서버의 다른 서비스 | 마인크래프트(최대 5GB). peakda prod 는 compose 메모리 상한 합계 2,560MB |
 | 구성 | Caddy(HTTPS) · 앱 · PostgreSQL 16 · Redis · Alloy(앱 지표·로그 수집), `/opt/peakda` (ubuntu 소유, 750) |
-| 관측 | Alloy → Grafana Cloud(<https://tealbalcony3113.grafana.net>, `env="prod"`). 대시보드·알림은 `infra/grafana/apply.py`. 아래 "대시보드·알림" |
+| 관측 | Alloy → Grafana Cloud(`env="prod"`). 대시보드·알림은 `infra/grafana/apply.py`. 아래 "대시보드·알림" |
 | 이미지 | `ghcr.io/peakda/peakda-server:<커밋 SHA>` (ARM64) |
 | 배포 | `.github/workflows/deploy-prod-oci.yml` → SSH(배포 전용 키, `deploy-gate.sh` 로만 실행) → `deploy.sh` |
 | 미디어 | OCI Object Storage `peakda-prod-media`(공개 읽기). `cdn.peakda.com` → Caddy → `media-cache`(nginx 디스크 캐시 2GB) → Object Storage |
@@ -31,7 +31,7 @@ Always Free 범위를 지킨다. 새 자원을 만들 때는 예산 알림과 �
 
 ## 1. 초기 설정 (다운타임 없음)
 
-명령은 저장소 루트에서 실행한다. `HOST=129.225.200.201`
+명령은 저장소 루트에서 실행한다. `HOST=<prod 서버 IP>` (GitHub `production` 환경 변수 `OCI_HOST` 와 같은 값)
 
 ### 1-1. 서버 파일
 
@@ -76,12 +76,12 @@ oci iam customer-secret-key create --user-id <user OCID> --display-name peakda-p
 
 ```sh
 MEDIA=~/peakda-media    # 저장소 밖
-aws s3 sync s3://peakda-prod-media-421438965126 $MEDIA
+aws s3 sync s3://peakda-prod-media-<AWS 계정 ID> $MEDIA
 AWS_ACCESS_KEY_ID=<key> AWS_SECRET_ACCESS_KEY=<secret> AWS_REQUEST_CHECKSUM_CALCULATION=when_required \
   aws s3 sync $MEDIA s3://peakda-prod-media --region ap-osaka-1 \
   --endpoint-url https://$NS.compat.objectstorage.ap-osaka-1.oraclecloud.com
 # 양쪽 개수·총 크기가 같아야 한다
-aws s3 ls s3://peakda-prod-media-421438965126 --recursive --summarize | tail -2
+aws s3 ls s3://peakda-prod-media-<AWS 계정 ID> --recursive --summarize | tail -2
 oci os object list -bn peakda-prod-media --all --query 'length(data)'
 ```
 
@@ -106,7 +106,7 @@ ssh ubuntu@$HOST '(crontab -l 2>/dev/null; echo "0 */6 * * * /opt/peakda/backup.
 
 ### 1-6. DNS 를 가비아로 (전파에 최대 48시간)
 
-1. 가비아 DNS 관리 툴에 Route53 레코드(`aws route53 list-resource-record-sets --hosted-zone-id Z0047731D5LTIA2YFLB8`)를
+1. 가비아 DNS 관리 툴에 Route53 레코드(`aws route53 list-resource-record-sets --hosted-zone-id <hosted-zone-id>`)를
    **지금 대상 그대로** 옮긴다. `api` 는 ALB DNS 이름으로 CNAME, `cdn` 은 CloudFront 도메인으로 CNAME, apex·www 는 Vercel 값.
    ACM 검증용 CNAME 은 옮기지 않는다. TTL 은 가비아가 허용하는 가장 짧은 값으로 둔다(컷오버·롤백 반영 속도를 정한다)
 2. 가비아에서 도메인 네임서버를 Route53 에서 가비아 DNS 로 바꾼다
@@ -144,13 +144,13 @@ docker build -f /tmp/mig/infra/scripts/Dockerfile.data-migration --build-arg PG_
 docker run --rm --network host -v /tmp/out:/work/out -e SOURCE_PGHOST -e SOURCE_PGUSER -e SOURCE_PGPASSWORD \
   -e SOURCE_PGSSLMODE -e SOURCE_REDIS_URL peakda-data-migration export --dir /work/out
 # 마지막 줄의 --expect-sums 값을 적어 둔다. 산출물은 S3 를 거쳐 로컬로 받는다
-aws s3 cp /tmp/out s3://peakda-dev-storage-421438965126/postgres/oci-cutover/ --recursive
+aws s3 cp /tmp/out s3://peakda-dev-storage-<AWS 계정 ID>/postgres/oci-cutover/ --recursive
 ```
 
 2-4. OCI 서버에서 import
 
 ```sh
-aws s3 cp s3://peakda-dev-storage-421438965126/postgres/oci-cutover/ ~/peakda-mig/ --recursive
+aws s3 cp s3://peakda-dev-storage-<AWS 계정 ID>/postgres/oci-cutover/ ~/peakda-mig/ --recursive
 scp -r ~/peakda-mig ubuntu@$HOST:/opt/peakda/data/migration
 ssh ubuntu@$HOST
   git clone --depth 1 -b feature/117 https://github.com/peakda/peakda-server.git /tmp/mig
@@ -207,7 +207,7 @@ docker run --rm --network host -v /tmp/out:/work/out -e SOURCE_PGHOST -e SOURCE_
 
 ### 로그 보기 (Grafana Cloud)
 
-Grafana Cloud → Explore → Loki 데이터 소스(`grafanacloud-tealbalcony3113-logs`)에서 시간 범위를 고르고 아래 쿼리를 쓴다.
+Grafana Cloud → Explore → Loki 데이터 소스(`grafanacloud-<스택>-logs`)에서 시간 범위를 고르고 아래 쿼리를 쓴다.
 보존 기간은 스택 설정상 31일이다(무료 플랜 안내는 14일). 운영 개요 대시보드의 "요청 ID" 칸에 값을 넣어도 된다.
 컨테이너 json-file 로그는 배포로 컨테이너가 바뀌면 지워지지만 Loki 로 이미 보낸 로그는 남는다.
 
@@ -252,7 +252,7 @@ Grafana Cloud → Explore → Loki 데이터 소스(`grafanacloud-tealbalcony311
 
 ```sh
 # 반영. 토큰은 ~/.config/peakda/grafana-token (서비스 계정 peakda-provisioning, Admin)
-PEAKDA_ALERT_EMAILS=<받을 메일>[,<메일>] infra/grafana/apply.py
+GRAFANA_URL=https://<스택>.grafana.net PEAKDA_ALERT_EMAILS=<받을 메일>[,<메일>] infra/grafana/apply.py
 infra/grafana/apply.py --dry-run     # 반영하지 않고 build/grafana 에 JSON 만 만든다
 ```
 
@@ -266,8 +266,8 @@ infra/grafana/apply.py --dry-run     # 반영하지 않고 build/grafana 에 JSO
 
 ### Grafana Cloud 연결
 
-Loki·Mimir 주소와 사용자 ID 는 스택 고유 값이다. 토큰은 grafana.com 의 Access Policy `peakda-prod-collector`
-(realm: `tealbalcony3113` 스택, scope: `metrics:write`·`logs:write`)에서 발급한다. 토큰 원본은 서버 `.env` 와 발급한 사람의
+Loki·Mimir 주소와 사용자 ID 는 스택 고유 값이라 저장소에 두지 않는다. grafana.com → 스택 → Prometheus·Loki 의 Details 에서 본다. 토큰은 grafana.com 의 Access Policy `peakda-prod-collector`
+(realm: peakda 스택, scope: `metrics:write`·`logs:write`)에서 발급한다. 토큰 원본은 서버 `.env` 와 발급한 사람의
 `~/.config/peakda/grafana-collector-token`(600) 뿐이고 저장소·AWS 에는 두지 않는다. 잃어버리면 같은 정책에서 새로 발급한다.
 
 ```sh
@@ -279,10 +279,10 @@ scp infra/oci/deploy.sh ubuntu@$HOST:/opt/peakda/ && ssh ubuntu@$HOST 'chmod 750
 #    pbpaste > ~/.config/peakda/grafana-collector-token && chmod 600 ~/.config/peakda/grafana-collector-token
 KEY="$(cat ~/.config/peakda/grafana-collector-token)"
 ssh ubuntu@$HOST 'cd /opt/peakda && umask 077 && t=$(mktemp .env.XXXXXX) && { grep -v "^GRAFANA_CLOUD_" .env; cat; } > "$t" && mv "$t" .env' << EOF
-GRAFANA_CLOUD_PROM_URL=https://prometheus-prod-49-prod-ap-northeast-0.grafana.net/api/prom/push
-GRAFANA_CLOUD_PROM_USER=3408100
-GRAFANA_CLOUD_LOKI_URL=https://logs-prod-030.grafana.net/loki/api/v1/push
-GRAFANA_CLOUD_LOKI_USER=1699725
+GRAFANA_CLOUD_PROM_URL=<Prometheus remote write 주소>
+GRAFANA_CLOUD_PROM_USER=<Prometheus 사용자 ID>
+GRAFANA_CLOUD_LOKI_URL=<Loki push 주소>
+GRAFANA_CLOUD_LOKI_USER=<Loki 사용자 ID>
 GRAFANA_CLOUD_API_KEY=$KEY
 EOF
 unset KEY
