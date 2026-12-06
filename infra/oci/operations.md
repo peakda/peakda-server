@@ -413,7 +413,7 @@ rm ~/.ssh/peakda_admin_prod ~/.ssh/peakda_admin_dev   # GitHub 에만 남긴다
    prod(`/opt/peakda/.env`)에는 `https://admin.peakda.com`, dev(`/opt/peakda-dev/.env`)에는 `https://admin-dev.peakda.com`.
    dev `.env` 는 값이 작은따옴표로 묶여 있으니 따옴표 안에 넣는다
 5. 관리자 화면에서 시작한 로그인(`client=admin-web`)이 돌아갈 곳을 `ADMIN_WEB_BASE_URL` 로 넣고 앱을 다시 띄운다.
-   prod 는 `render-env.sh` 가 `https://admin.peakda.com/` 을 넣는다. 값이 없으면 로컬 기본값(`http://localhost:5173/`)으로 돌아가므로 dev 는 직접 넣는다
+   prod 는 `render-env.sh` 가 `https://admin.peakda.com/` 을 넣는다. 값이 없으면 앱이 뜨지 않으므로 dev 는 직접 넣는다
 
 ```sh
 ssh ubuntu@$HOST "cd /opt/peakda && grep -q '^ADMIN_WEB_BASE_URL=' .env || echo 'ADMIN_WEB_BASE_URL=https://admin.peakda.com/' >> .env"
