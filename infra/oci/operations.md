@@ -12,6 +12,8 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 배포 | `.github/workflows/deploy-prod-oci.yml` → SSH(배포 전용 키, `deploy-gate.sh` 로만 실행) → `deploy.sh` |
 | 미디어 | OCI Object Storage `peakda-prod-media`(공개 읽기). `cdn.peakda.com` → Caddy → `media-cache`(nginx 디스크 캐시 2GB) → Object Storage |
 | 미니게임 | `play.peakda.com` → Caddy → Cloudflare Workers `play-peakda.peakda.workers.dev`(웹소켓 `/ws` 포함). 게임 코드·배포는 별도 프로젝트 |
+| 관리자 화면 | `admin.peakda.com`·`admin-dev.peakda.com` → Caddy 정적 서빙(`/opt/peakda/admin`). 아래 "관리자 화면" |
+| 개발 서버 | `api-dev.peakda.com` 블록은 `/opt/peakda-dev/Caddy.public` 에 있고, 운영 배포가 Caddyfile 에 덧붙여 함께 검증한다 |
 | 백업 | 6시간마다 PostgreSQL 덤프·Redis 스냅샷 → `peakda-prod-backup`(30일 보관) |
 | DNS | 가비아 DNS (등록처와 같은 곳) |
 
@@ -20,7 +22,8 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 파일 | 출처 | 비고 |
 |---|---|---|
 | `docker-compose.yml`, `Caddyfile`, `media-cache.conf.template`, `alloy-config.alloy`, `backup.sh` | 배포 때 그 커밋에서 자동 갱신 | |
-| `deploy.sh`, `deploy-gate.sh` | 수동 복사 | 실행 중 덮어쓰지 않기 위해 자동 갱신하지 않는다 |
+| `deploy.sh`, `deploy-gate.sh`, `deploy-admin-gate.sh` | 수동 복사 | 실행 중 덮어쓰지 않기 위해 자동 갱신하지 않는다 |
+| `admin/<prod\|dev>/` | `deploy-admin-gate.sh` | 관리자 화면 릴리스(`releases/<sha>`)와 `current` 링크 |
 | `.env` | `render-env.sh` 로 생성 | 권한 600. `APP_IMAGE` 줄만 `deploy.sh` 가 관리한다 |
 | `data/`, `logs/` | 서버 | PostgreSQL·Redis 데이터, 백업 로그 |
 
@@ -199,7 +202,7 @@ docker run --rm --network host -v /tmp/out:/work/out -e SOURCE_PGHOST -e SOURCE_
 | 수집기 상태 | `ssh ubuntu@$HOST 'cd /opt/peakda && docker compose logs --tail 50 alloy'` (warn 이상만 찍힌다) |
 | DB 접속 | `ssh -L 15432:127.0.0.1:5432 ubuntu@$HOST` 후 `psql -h 127.0.0.1 -p 15432 -U peakda peakda` |
 | 백업 확인 | `oci os object list -bn peakda-prod-backup --all --query 'data[-4:].name'` |
-| 스크립트 갱신 | `deploy.sh`·`deploy-gate.sh` 가 바뀌면 **그 커밋을 배포하기 전에** 1-1 의 `scp` 를 다시 한다 |
+| 스크립트 갱신 | `deploy.sh`·`deploy-gate.sh`·`deploy-admin-gate.sh` 가 바뀌면 **그 커밋을 배포하기 전에** 1-1(관리자 게이트는 "관리자 화면" 2)의 `scp` 를 다시 한다 |
 | 설정 반영 | 배포가 `Caddyfile`·`media-cache.conf.template`·`alloy-config.alloy` 를 받아 반영한다. Caddyfile 은 쓰기 전에 검증하고 틀리면 배포를 멈춘다. 반영에 성공한 설정만 `/opt/peakda/.applied/` 에 해시로 남겨, 반영 전에 실패한 배포를 다시 돌려도 빠지지 않는다. 이 기록이 없는 첫 배포에서는 Caddy reload 와 미디어 캐시·수집기 재시작이 한 번씩 일어난다(cdn 이 몇 초 끊길 수 있다) |
 
 ### 로그 보기 (Grafana Cloud)
@@ -370,6 +373,60 @@ ssh ubuntu@$HOST 'cd /opt/peakda && docker compose up -d app'
   저장해 둔 애플 리프레시 토큰은 키와 묶여 있지 않아 그대로 폐기할 수 있다
 - 탈퇴 때 애플 폐기 호출이 실패하면 `Apple token revoke failed` 로그가 남고 `apple_tokens` 행이 지워지지 않는다
 - `render-env.sh`(1-4)로 `.env` 를 다시 만들면 `APPLE_*` 가 빠진다. 그 뒤에는 2 를 다시 한다
+
+### 관리자 화면 (peakda-admin)
+
+관리자 화면은 `peakda/peakda-admin` 저장소의 정적 빌드다. 같은 Caddy 가 `admin.peakda.com`(prod)·`admin-dev.peakda.com`(dev)으로
+`/opt/peakda/admin/<prod|dev>/current` 를 서빙하고, 화면은 API(`api.peakda.com`·`api-dev.peakda.com`)를 CORS 로 직접 부른다.
+배포는 peakda-admin 의 워크플로가 빌드를 tar 로 묶어 `deploy-admin-gate.sh` 로 보낸다. 게이트는 `releases/<sha>` 에 풀고
+`current` 링크를 바꾸며 최근 5개만 남긴다. 컨테이너는 늘지 않는다.
+
+1. 가비아 DNS 에 `admin`·`admin-dev` A 레코드(서버 IP)를 넣는다. Caddy 가 첫 요청 전에 인증서를 받으므로 2 보다 먼저 한다
+2. 디렉터리와 게이트를 둔다. **Caddyfile·compose 에 admin 이 들어간 커밋을 배포하기 전에** 한다.
+   디렉터리가 없으면 compose 가 root 소유로 만들어 게이트(ubuntu)가 쓰지 못한다
+
+```sh
+ssh ubuntu@$HOST 'mkdir -p /opt/peakda/admin/prod/releases /opt/peakda/admin/dev/releases'
+scp infra/oci/deploy-admin-gate.sh ubuntu@$HOST:/opt/peakda/ && ssh ubuntu@$HOST 'chmod 750 /opt/peakda/deploy-admin-gate.sh'
+```
+
+3. 환경마다 배포 키를 만든다. authorized_keys 의 인자로 그 키가 배포할 환경을 묶어, dev 키로는 prod 화면을 바꿀 수 없다
+
+```sh
+for env in prod dev; do
+  ssh-keygen -t ed25519 -N '' -C peakda-admin-deploy-$env -f ~/.ssh/peakda_admin_$env
+  ssh ubuntu@$HOST "echo 'restrict,command=\"/opt/peakda/deploy-admin-gate.sh $env\" $(cat ~/.ssh/peakda_admin_$env.pub)' >> ~/.ssh/authorized_keys"
+done
+# GitHub 환경 이름은 peakda-admin 워크플로에 맞춘다. 호스트 키는 1-2 처럼 지문을 확인한 뒤 등록한다
+gh secret set OCI_ADMIN_DEPLOY_SSH_KEY -R peakda/peakda-admin --env production < ~/.ssh/peakda_admin_prod
+gh secret set OCI_ADMIN_DEPLOY_SSH_KEY -R peakda/peakda-admin --env development < ~/.ssh/peakda_admin_dev
+for env in production development; do
+  ssh-keyscan -t ed25519 $HOST 2>/dev/null | gh secret set OCI_SSH_KNOWN_HOSTS -R peakda/peakda-admin --env $env
+  gh variable set OCI_HOST -R peakda/peakda-admin --env $env --body $HOST
+done
+rm ~/.ssh/peakda_admin_prod ~/.ssh/peakda_admin_dev   # GitHub 에만 남긴다
+```
+
+4. 두 환경 `.env` 의 `CORS_ALLOWED_ORIGINS` 끝에 관리자 주소를 쉼표로 덧붙이고 앱을 다시 띄운다.
+   prod(`/opt/peakda/.env`)에는 `https://admin.peakda.com`, dev(`/opt/peakda-dev/.env`)에는 `https://admin-dev.peakda.com`.
+   dev `.env` 는 값이 작은따옴표로 묶여 있으니 따옴표 안에 넣는다
+5. 로그인 후 돌아갈 곳을 바꾼다. dev 는 화면을 확인하기 전에, prod 는 전환할 때 넣고 앱을 다시 띄운다.
+   넣지 않으면 기본값 `/admin/index.html`(서버가 그리는 기존 백오피스)로 돌아간다
+
+```sh
+# dev 예. prod 는 /opt/peakda/.env 에 ADMIN_BASE_URL=https://admin.peakda.com/
+ssh ubuntu@$HOST "cd /opt/peakda-dev && grep -q '^ADMIN_BASE_URL=' .env || echo \"ADMIN_BASE_URL='https://admin-dev.peakda.com/'\" >> .env"
+```
+
+- 확인: `curl -sI https://admin.peakda.com/` 가 200·`Cache-Control: no-cache`, 화면에서 소셜 로그인 후 관리자 화면으로 돌아오는지 본다
+- 되돌리기: 서버에서 이전 릴리스로 링크만 바꾼다. Caddy 재시작은 필요 없다
+
+```sh
+ssh ubuntu@$HOST 'cd /opt/peakda/admin/prod && ls -1t releases'   # 이전 SHA 확인
+ssh ubuntu@$HOST 'cd /opt/peakda/admin/prod && ln -sfn releases/<이전 SHA> current.new && mv -T current.new current'
+```
+
+- `render-env.sh`(1-4)로 `.env` 를 다시 만들면 `ADMIN_BASE_URL` 과 덧붙인 CORS 주소가 빠진다. 그 뒤에는 4·5 를 다시 한다
 
 ### 백업 복원
 
