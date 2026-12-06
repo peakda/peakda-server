@@ -77,13 +77,14 @@ play.peakda.com {
 	encode gzip
 	root * /srv/admin/{args[0]}/current
 
+	# 삭제(-Server)를 같은 블록에 두면 블록 전체가 응답 직전으로 미뤄져 404 같은 오류 응답에서 빠진다. 따로 둔다.
 	header {
 		X-Frame-Options DENY
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		Strict-Transport-Security "max-age=31536000"
-		-Server
 	}
+	header -Server
 
 	# 빌드 산출물은 파일명에 해시가 붙어 바뀌지 않는다. 없는 파일은 index.html 로 넘기지 않고 404 로 둔다.
 	# 404 까지 오래 캐시되면 배포 직후 받은 실패가 브라우저에 남으므로 있는 파일에만 붙인다.
