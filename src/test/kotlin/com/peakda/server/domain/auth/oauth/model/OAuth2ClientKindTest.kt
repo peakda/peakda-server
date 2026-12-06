@@ -55,6 +55,16 @@ class OAuth2ClientKindTest {
     }
 
     @Test
+    fun `client=admin-web 으로 시작한 인가 요청은 분리한 관리자 화면이고 서버 백오피스와 섞이지 않는다`() {
+        val request = MockHttpServletRequest().apply { addParameter("client", "admin-web") }
+        val marked = OAuth2ClientKind.markState("random-state", OAuth2ClientKind.ADMIN_WEB)
+
+        assertThat(OAuth2ClientKind.ofRequest(request)).isEqualTo(OAuth2ClientKind.ADMIN_WEB)
+        assertThat(OAuth2ClientKind.ofState(marked)).isEqualTo(OAuth2ClientKind.ADMIN_WEB)
+        assertThat(OAuth2ClientKind.ofState("random-state.admin")).isEqualTo(OAuth2ClientKind.ADMIN)
+    }
+
+    @Test
     fun `점으로 시작하는 표식과 정확히 일치할 때만 앱·백오피스로 본다`() {
         // 스프링 기본 state 는 Base64URL(패딩 포함)이라 점이 들어가지 않는다.
         assertThat(OAuth2ClientKind.ofState("Q2xhdWRlLXN0YXRlLXJhbmRvbS0zMi1ieXRlcy1hYmM=")).isEqualTo(OAuth2ClientKind.WEB)

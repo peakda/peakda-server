@@ -412,13 +412,13 @@ rm ~/.ssh/peakda_admin_prod ~/.ssh/peakda_admin_dev   # GitHub 에만 남긴다
 4. 두 환경 `.env` 의 `CORS_ALLOWED_ORIGINS` 끝에 관리자 주소를 쉼표로 덧붙이고 앱을 다시 띄운다.
    prod(`/opt/peakda/.env`)에는 `https://admin.peakda.com`, dev(`/opt/peakda-dev/.env`)에는 `https://admin-dev.peakda.com`.
    dev `.env` 는 값이 작은따옴표로 묶여 있으니 따옴표 안에 넣는다
-5. 로그인 후 돌아갈 곳을 바꾼다. dev 는 화면을 확인하기 전에, prod 는 전환할 때 넣고 앱을 다시 띄운다.
-   넣지 않으면 기본값 `/admin/index.html`(서버가 그리는 기존 백오피스)로 돌아간다.
-   `ADMIN_BASE_URL=` 처럼 빈 값으로 두면 앱이 뜨지 않는다. 되돌릴 때는 줄을 지운다
+5. 관리자 화면에서 시작한 로그인(`client=admin-web`)이 돌아갈 곳을 `ADMIN_WEB_BASE_URL` 로 넣고 앱을 다시 띄운다.
+   서버가 그리는 기존 백오피스(`client=admin`)는 `ADMIN_BASE_URL`(기본 `/admin/index.html`)로 돌아가므로 두 화면을 함께 쓸 수 있다.
+   `ADMIN_WEB_BASE_URL` 이 비어 있으면 기존 백오피스로 돌아간다. `ADMIN_BASE_URL=` 처럼 빈 값으로 두면 앱이 뜨지 않는다
 
 ```sh
-# dev 예. prod 는 /opt/peakda/.env 에 ADMIN_BASE_URL=https://admin.peakda.com/
-ssh ubuntu@$HOST "cd /opt/peakda-dev && grep -q '^ADMIN_BASE_URL=' .env || echo \"ADMIN_BASE_URL='https://admin-dev.peakda.com/'\" >> .env"
+ssh ubuntu@$HOST "cd /opt/peakda && grep -q '^ADMIN_WEB_BASE_URL=' .env || echo 'ADMIN_WEB_BASE_URL=https://admin.peakda.com/' >> .env"
+ssh ubuntu@$HOST "cd /opt/peakda-dev && grep -q '^ADMIN_WEB_BASE_URL=' .env || echo \"ADMIN_WEB_BASE_URL='https://admin-dev.peakda.com/'\" >> .env"
 ```
 
 - 확인: `curl -sI https://admin.peakda.com/` 가 200·`Cache-Control: no-cache`, 화면에서 소셜 로그인 후 관리자 화면으로 돌아오는지 본다
@@ -429,7 +429,7 @@ ssh ubuntu@$HOST 'cd /opt/peakda/admin/prod && ls -1t releases'   # 이전 SHA �
 ssh ubuntu@$HOST 'cd /opt/peakda/admin/prod && ln -sfn releases/<이전 SHA> current.new && mv -T current.new current'
 ```
 
-- `render-env.sh`(1-4)로 `.env` 를 다시 만들면 `ADMIN_BASE_URL` 과 덧붙인 CORS 주소가 빠진다. 그 뒤에는 4·5 를 다시 한다
+- `render-env.sh`(1-4)로 `.env` 를 다시 만들면 `ADMIN_WEB_BASE_URL` 과 덧붙인 CORS 주소가 빠진다. 그 뒤에는 4·5 를 다시 한다
 
 ### 백업 복원
 
