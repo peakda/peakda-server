@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """peakda prod 대시보드·알림을 Grafana Cloud 에 반영한다. 정의는 이 파일이 원본이다.
 
-    PEAKDA_ALERT_EMAILS=<받을 메일>[,<메일>] infra/grafana/apply.py            # 반영
+    GRAFANA_URL=https://<스택>.grafana.net PEAKDA_ALERT_EMAILS=<받을 메일>[,<메일>] infra/grafana/apply.py   # 반영
     infra/grafana/apply.py --dry-run [--out <디렉터리>]                        # JSON 만 만든다
 
 토큰: ~/.config/peakda/grafana-token (서비스 계정, Admin). 다른 경로는 GRAFANA_TOKEN_FILE.
@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-GRAFANA_URL = os.environ.get("GRAFANA_URL", "https://tealbalcony3113.grafana.net")
+GRAFANA_URL = os.environ.get("GRAFANA_URL", "").rstrip("/")
 TOKEN_FILE = os.environ.get("GRAFANA_TOKEN_FILE", os.path.expanduser("~/.config/peakda/grafana-token"))
 
 FOLDER_UID = "peakda"
@@ -619,6 +619,8 @@ def main():
                 json.dump(value, f, ensure_ascii=False, indent=2)
         print(f"{args.out} 에 썼다")
         return
+    if not GRAFANA_URL:
+        sys.exit("GRAFANA_URL 에 스택 주소(https://<스택>.grafana.net)를 넣는다")
     if not emails:
         sys.exit("PEAKDA_ALERT_EMAILS 에 알림 받을 메일을 넣는다")
     with open(TOKEN_FILE) as f:
