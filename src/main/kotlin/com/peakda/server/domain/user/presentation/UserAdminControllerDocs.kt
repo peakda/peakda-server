@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -48,7 +49,7 @@ interface UserAdminControllerDocs {
         @RequestParam(name = "role", required = false) role: UserRole?,
         @Parameter(description = "가입 경로. WEB=웹, APP=앱, UNKNOWN=구분 저장 이전 가입", example = "APP")
         @RequestParam(name = "signupChannel", required = false) signupChannel: SignupChannel?,
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<UserAdminResponse>>>
 
     @Operation(

@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.format.annotation.DateTimeFormat
@@ -59,7 +60,7 @@ interface SchedulerJobAdminControllerDocs {
         @Parameter(description = "시작 시각 하한", example = "2026-07-27T00:00:00Z")
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
         @RequestParam(name = "since", required = false) since: Instant?,
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<SchedulerJobRunResponse>>>
 
     @Operation(

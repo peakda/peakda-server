@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -42,7 +43,7 @@ interface ReportAdminControllerDocs {
     fun list(
         @Parameter(description = "신고 심사 상태", example = "PENDING")
         @RequestParam(name = "status", defaultValue = "PENDING") status: ReportStatus,
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<ReportTargetSummaryResponse>>>
 
     @Operation(

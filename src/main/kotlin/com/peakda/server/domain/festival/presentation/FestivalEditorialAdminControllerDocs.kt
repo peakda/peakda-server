@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -46,7 +47,7 @@ interface FestivalEditorialAdminControllerDocs {
         @RequestParam(name = "q", required = false) query: String?,
         @Parameter(description = "축제 종류 필터. FESTIVAL·TREE·SUNRISE. 없으면 전체", example = "TREE")
         @RequestParam(name = "kind", required = false) kind: FestivalKind?,
-        @Valid @ModelAttribute pageRequest: PageRequest,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
     ): ResponseEntity<ApiResponse<PageResponse<FestivalAdminSummaryResponse>>>
 
     @Operation(
