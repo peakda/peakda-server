@@ -30,7 +30,7 @@ class OAuth2AuthenticationFailureHandler(
     ) {
         log.error("OAuth2 authentication failed: ${exception.message}", exception)
 
-        when (val kind = OAuth2ClientKind.ofState(request.getParameter(OAuth2ParameterNames.STATE))) {
+        when (OAuth2ClientKind.ofState(request.getParameter(OAuth2ParameterNames.STATE))) {
             // 앱은 Custom Tab 안에서 JSON 에러를 받으면 되돌아올 길이 없다. 딥링크로 실패를 알린다.
             OAuth2ClientKind.APP -> AppLoginRedirect.send(
                 response = response,
@@ -38,9 +38,8 @@ class OAuth2AuthenticationFailureHandler(
                 parameter = AppLoginRedirect.ERROR,
                 value = errorOf(exception),
             )
-            // 백오피스도 JSON 에러 화면에 멈추지 않도록 로그인 화면으로 돌려보내 사유를 보여준다.
-            OAuth2ClientKind.ADMIN, OAuth2ClientKind.ADMIN_WEB ->
-                adminLoginRedirect.sendError(response, kind, errorOf(exception))
+            // 관리자 화면도 JSON 에러 화면에 멈추지 않도록 로그인 화면으로 돌려보내 사유를 보여준다.
+            OAuth2ClientKind.ADMIN_WEB -> adminLoginRedirect.sendError(response, errorOf(exception))
             OAuth2ClientKind.WEB -> resolver.resolveException(request, response, null, exception)
         }
     }
