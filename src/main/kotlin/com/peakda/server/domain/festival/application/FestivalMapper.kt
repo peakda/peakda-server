@@ -1,10 +1,12 @@
 package com.peakda.server.domain.festival.application
 
 import com.peakda.server.domain.festival.entity.Festival
+import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.repository.FestivalUpsertCommand
 import com.peakda.server.infrastructure.external.pubdata.festival.response.FestivalItem
 
-fun FestivalItem.toFestival(): Festival = Festival(
+fun FestivalItem.toFestival(): Festival = FestivalClassification.of(FestivalKind.FESTIVAL, fstvlNm).let { classification ->
+    Festival(
     name = fstvlNm,
     venue = opar,
     startDate = fstvlStartDate,
@@ -23,7 +25,10 @@ fun FestivalItem.toFestival(): Festival = Festival(
     referenceDate = referenceDate.ifBlank { null },
     providerInstitutionCode = insttCode.ifBlank { null },
     providerInstitutionName = insttNm.ifBlank { null },
-)
+    theme = classification.theme,
+    bloomCategory = classification.bloomCategory,
+    )
+}
 
 fun Festival.applyUpdate(item: FestivalItem) {
     endDate = item.fstvlEndDate.ifBlank { endDate }
@@ -43,7 +48,8 @@ fun Festival.applyUpdate(item: FestivalItem) {
     providerInstitutionName = item.insttNm.ifBlank { providerInstitutionName }
 }
 
-fun FestivalItem.toUpsertCommand(): FestivalUpsertCommand = FestivalUpsertCommand(
+fun FestivalItem.toUpsertCommand(): FestivalUpsertCommand = FestivalClassification.of(FestivalKind.FESTIVAL, fstvlNm).let { classification ->
+    FestivalUpsertCommand(
     name = fstvlNm,
     venue = opar,
     startDate = fstvlStartDate,
@@ -62,4 +68,7 @@ fun FestivalItem.toUpsertCommand(): FestivalUpsertCommand = FestivalUpsertComman
     referenceDate = referenceDate.ifBlank { null },
     providerInstitutionCode = insttCode.ifBlank { null },
     providerInstitutionName = insttNm.ifBlank { null },
-)
+    theme = classification.theme?.name,
+    bloomCategory = classification.bloomCategory?.name,
+    )
+}

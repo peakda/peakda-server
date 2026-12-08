@@ -3,6 +3,7 @@ package com.peakda.server.domain.festival.repository
 import com.peakda.server.common.persistence.LastModifiedRow
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
+import com.peakda.server.domain.seasonal.entity.BloomCategory
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -15,7 +16,7 @@ private const val FESTIVAL_UPSERT_SQL = """
         name, venue, start_date, end_date, starts_on, ends_on, host_organization, organizing_institution,
         supporting_institution, phone_number, homepage_url, road_address, land_lot_address,
         latitude, longitude, reference_date, provider_institution_code, provider_institution_name,
-        created_at, updated_at
+        theme, bloom_category, created_at, updated_at
     ) VALUES (
         :#{#command.name}, :#{#command.venue}, :#{#command.startDate}, :#{#command.endDate},
         :#{#command.startsOn}, :#{#command.endsOn},
@@ -23,7 +24,7 @@ private const val FESTIVAL_UPSERT_SQL = """
         :#{#command.phoneNumber}, :#{#command.homepageUrl}, :#{#command.roadAddress},
         :#{#command.landLotAddress}, :#{#command.latitude}, :#{#command.longitude},
         :#{#command.referenceDate}, :#{#command.providerInstitutionCode},
-        :#{#command.providerInstitutionName}, now(), now()
+        :#{#command.providerInstitutionName}, :#{#command.theme}, :#{#command.bloomCategory}, now(), now()
     )
     ON CONFLICT ON CONSTRAINT uk_festivals_name_venue_start DO UPDATE SET
         end_date = COALESCE(EXCLUDED.end_date, festivals.end_date),
@@ -41,6 +42,8 @@ private const val FESTIVAL_UPSERT_SQL = """
         reference_date = COALESCE(EXCLUDED.reference_date, festivals.reference_date),
         provider_institution_code = COALESCE(EXCLUDED.provider_institution_code, festivals.provider_institution_code),
         provider_institution_name = COALESCE(EXCLUDED.provider_institution_name, festivals.provider_institution_name),
+        theme = EXCLUDED.theme,
+        bloom_category = EXCLUDED.bloom_category,
         updated_at = now()
     WHERE festivals.source = 'PUBLIC_DATA'
       AND (
@@ -58,7 +61,9 @@ private const val FESTIVAL_UPSERT_SQL = """
         festivals.longitude,
         festivals.reference_date,
         festivals.provider_institution_code,
-        festivals.provider_institution_name
+        festivals.provider_institution_name,
+        festivals.theme,
+        festivals.bloom_category
       ) IS DISTINCT FROM (
         COALESCE(EXCLUDED.end_date, festivals.end_date),
         COALESCE(EXCLUDED.starts_on, festivals.starts_on),
@@ -74,14 +79,17 @@ private const val FESTIVAL_UPSERT_SQL = """
         COALESCE(EXCLUDED.longitude, festivals.longitude),
         COALESCE(EXCLUDED.reference_date, festivals.reference_date),
         COALESCE(EXCLUDED.provider_institution_code, festivals.provider_institution_code),
-        COALESCE(EXCLUDED.provider_institution_name, festivals.provider_institution_name)
+        COALESCE(EXCLUDED.provider_institution_name, festivals.provider_institution_name),
+        EXCLUDED.theme,
+        EXCLUDED.bloom_category
       )
 """
 
 interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     fun findByNameAndVenueAndStartDate(name: String, venue: String, startDate: String): Festival?
 
-    fun findByIdInAndKind(ids: Collection<Long>, kind: FestivalKind): List<Festival>
+    fun findTop500ByKindAndIdGreaterThanOrderByIdAsc(kind: FestivalKind, id: Long): List<Festival>
+
 
     /** 모든 종류 축제의 id·수정 시각을 id 오름차순으로 (sitemap). */
     fun findByOrderByIdAsc(): List<LastModifiedRow>
@@ -89,23 +97,25 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     /** 좌표가 있는 [kind] 축제 (꽃 태깅 매칭 대상). */
     fun findByKindAndLatitudeIsNotNullAndLongitudeIsNotNull(kind: FestivalKind): List<Festival>
 
-    /**
-     * [today] 에 진행 중인 [kind] 축제를 종료가 임박한 순으로. 종료일이 없으면 시작일을 종료일로 본다.
-     * "꽃축제인지" 판정은 호출측(application)이 축제명 매칭으로 수행한다.
-     * 정규화가 불가했던 행(`starts_on IS NULL`)은 비교에서 자연히 제외된다.
-     */
+    // 상한으로 자를 때 화면 앞쪽 축제가 남도록 날짜 확정, 진행 중(종료일 순), 시작 전(시작일 순)으로 정렬한다.
     @Query(
         """
             SELECT f FROM Festival f
-            WHERE f.kind = :kind
-              AND f.startsOn <= :today
+            WHERE f.theme IS NOT NULL
+              AND (:bloomCategory IS NULL OR f.bloomCategory = :bloomCategory)
+              AND f.startsOn <= :until
               AND COALESCE(f.endsOn, f.startsOn) >= :today
-            ORDER BY COALESCE(f.endsOn, f.startsOn) ASC, f.id ASC
+            ORDER BY
+              CASE WHEN f.isDateConfirmed = true THEN 0 ELSE 1 END,
+              CASE WHEN f.startsOn <= :today THEN 0 ELSE 1 END,
+              CASE WHEN f.startsOn <= :today THEN COALESCE(f.endsOn, f.startsOn) ELSE f.startsOn END,
+              f.id
         """,
     )
-    fun findOngoing(
-        @Param("kind") kind: FestivalKind,
+    fun findExploreCandidates(
         @Param("today") today: LocalDate,
+        @Param("until") until: LocalDate,
+        @Param("bloomCategory") bloomCategory: BloomCategory?,
         pageable: Pageable,
     ): List<Festival>
 
@@ -196,4 +206,6 @@ data class FestivalUpsertCommand(
     val referenceDate: String?,
     val providerInstitutionCode: String?,
     val providerInstitutionName: String?,
+    val theme: String?,
+    val bloomCategory: String?,
 )

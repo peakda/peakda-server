@@ -14,7 +14,6 @@ import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.application.FestivalDetailProperties
 import com.peakda.server.domain.festival.application.FestivalPhaseResolver
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
-import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
 import com.peakda.server.domain.seasonal.application.BloomBaseDateResolver
@@ -77,7 +76,7 @@ class ExploreService(
             today = today,
             peakNow = peakNow.toItems(spotAssembly),
             nextWeek = nextWeek.toItems(spotAssembly),
-            festivals = festivalItems(category, today).take(properties.festivalSize),
+            festivals = festivalItems(category, today, includeUnconfirmed = false).take(properties.festivalSize),
             curations = curationQueryService.cards(SpringPageRequest.of(0, properties.curationSize)).content,
         )
     }
@@ -101,7 +100,7 @@ class ExploreService(
 
     @Transactional(readOnly = true)
     fun festivals(category: BloomCategory?, today: LocalDate): ExploreFestivalListResponse =
-        ExploreFestivalListResponse(festivalItems(category, today))
+        ExploreFestivalListResponse(festivalItems(category, today, includeUnconfirmed = true))
 
     private fun findSection(
         baseDate: LocalDate?,
@@ -199,20 +198,27 @@ class ExploreService(
         longitude = attraction.longitude,
     )
 
-    private fun festivalItems(category: BloomCategory?, today: LocalDate): List<ExploreFestivalItem> {
-        val pageable = SpringPageRequest.of(0, properties.festivalCandidateSize)
-        val candidates = festivalRepository.findOngoing(FestivalKind.FESTIVAL, today, pageable)
+    private fun festivalItems(category: BloomCategory?, today: LocalDate, includeUnconfirmed: Boolean): List<ExploreFestivalItem> {
+        val until = today.plusDays(properties.festivalLookaheadDays)
+        val candidates = festivalRepository.findExploreCandidates(
+            today,
+            until,
+            category,
+            SpringPageRequest.of(0, properties.festivalCandidateSize),
+        )
         val pinnedEditorials = festivalEditorialRepository.findByStatusAndPinnedAtIsNotNull(
             FestivalEditorialStatus.PUBLISHED,
         )
         val candidateIds = candidates.mapNotNull(Festival::id).toSet()
         val extraPinnedIds = pinnedEditorials.map { it.festivalId }.filterNot(candidateIds::contains)
-        val pinnedFestivals = if (extraPinnedIds.isEmpty()) {
-            emptyList()
-        } else {
-            festivalRepository.findByIdInAndKind(extraPinnedIds, FestivalKind.FESTIVAL)
-        }
+        val pinnedFestivals = if (extraPinnedIds.isEmpty()) emptyList() else festivalRepository.findAllById(extraPinnedIds)
         val festivals = (candidates + pinnedFestivals).distinctBy(Festival::id)
+            .filter { festival ->
+                val startsOn = festival.startsOn ?: return@filter false
+                festival.theme != null && startsOn <= until && (festival.endsOn ?: startsOn) >= today
+            }
+            .filter { includeUnconfirmed || it.isDateConfirmed }
+            .filter { category == null || it.bloomCategory == category }
         val festivalIds = festivals.mapNotNull(Festival::id)
         val editorialsByFestivalId = if (festivalIds.isEmpty()) {
             emptyMap()
@@ -222,45 +228,41 @@ class ExploreService(
                 FestivalEditorialStatus.PUBLISHED,
             ).associateBy { it.festivalId }
         }
-        return festivals.asSequence()
-            .filter { festival ->
-                val startsOn = festival.startsOn ?: return@filter false
-                startsOn <= today && (festival.endsOn ?: startsOn) >= today
-            }
-            .sortedWith(
-                compareByDescending<Festival> { editorialsByFestivalId[it.id]?.pinnedAt }
-                    .thenBy { it.endsOn ?: it.startsOn }
-                    .thenBy { it.id },
-            )
-            .mapNotNull { festival ->
-                val matchedCategory = BloomCategory.ofFestivalName(festival.name) ?: return@mapNotNull null
-                if (category != null && matchedCategory != category) return@mapNotNull null
-                val startsOn = festival.startsOn ?: return@mapNotNull null
-                val editorial = editorialsByFestivalId[festival.id]
-                ExploreFestivalItem(
-                    festivalId = requireNotNull(festival.id),
-                    name = festival.name,
-                    venue = festival.venue,
-                    region = festival.region(),
-                    startsOn = startsOn,
-                    endsOn = festival.endsOn,
-                    endsInDays = festival.endsOn?.let { ChronoUnit.DAYS.between(today, it) },
-                    category = matchedCategory,
-                    displayName = matchedCategory.displayName,
-                    latitude = festival.latitude,
-                    longitude = festival.longitude,
-                    homepageUrl = festival.homepageUrl,
-                    thumbnailUrl = editorial?.heroImageUrl?.let(objectKeyUrlResolver::resolve),
-                    phase = requireNotNull(
-                        FestivalPhaseResolver.resolve(
-                            startsOn = startsOn,
-                            endsOn = festival.endsOn,
-                            today = today,
-                            endingSoonDays = festivalDetailProperties.endingSoonDays,
-                        ),
+        val (confirmed, unconfirmed) = festivals.partition { it.isDateConfirmed }
+        val confirmedOrder = compareByDescending<Festival> { editorialsByFestivalId[it.id]?.pinnedAt }
+            .thenBy { requireNotNull(it.startsOn) > today }
+            .thenBy { if (requireNotNull(it.startsOn) > today) it.startsOn else it.endsOn ?: it.startsOn }
+            .thenBy { it.id }
+        val unconfirmedOrder = compareBy<Festival> { it.startsOn }.thenBy { it.id }
+        return (confirmed.sortedWith(confirmedOrder) + unconfirmed.sortedWith(unconfirmedOrder)).map { festival ->
+            val startsOn = requireNotNull(festival.startsOn)
+            val theme = requireNotNull(festival.theme)
+            ExploreFestivalItem(
+                festivalId = requireNotNull(festival.id),
+                name = festival.name,
+                venue = festival.venue,
+                region = festival.region(),
+                startsOn = startsOn,
+                endsOn = festival.endsOn,
+                endsInDays = festival.endsOn?.let { ChronoUnit.DAYS.between(today, it) },
+                theme = theme,
+                category = festival.bloomCategory,
+                displayName = festival.bloomCategory?.displayName ?: requireNotNull(theme.label),
+                isDateConfirmed = festival.isDateConfirmed,
+                latitude = festival.latitude,
+                longitude = festival.longitude,
+                homepageUrl = festival.homepageUrl,
+                thumbnailUrl = editorialsByFestivalId[festival.id]?.heroImageUrl?.let(objectKeyUrlResolver::resolve),
+                phase = requireNotNull(
+                    FestivalPhaseResolver.resolve(
+                        startsOn = startsOn,
+                        endsOn = festival.endsOn,
+                        today = today,
+                        endingSoonDays = festivalDetailProperties.endingSoonDays,
                     ),
-                )
-            }.toList()
+                ),
+            )
+        }
     }
 
     /** Figma 카드의 지역 표시는 도로명 주소를 우선해 공백 기준 앞 두 토큰만 사용한다. */

@@ -63,4 +63,7 @@ data class SaveFestivalRequest(
     @field:Size(max = 200)
     @field:Schema(description = "주관. 없으면 null", example = "더현대 서울")
     val organizingInstitution: String? = null,
+
+    @field:Schema(description = "날짜 확정 여부. false면 탐색 메인에서 빠지고 축제 목록 맨 뒤에 나온다. 등록할 때 없으면 true, 수정할 때 없으면 기존 값을 유지한다", example = "true")
+    val isDateConfirmed: Boolean? = null,
 )

@@ -1,6 +1,7 @@
 package com.peakda.server.domain.festival.entity
 
 import com.peakda.server.common.persistence.BaseTimeEntity
+import com.peakda.server.domain.seasonal.entity.BloomCategory
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -91,6 +92,17 @@ class Festival(
     @Enumerated(EnumType.STRING)
     @Column(name = "kind", nullable = false, columnDefinition = "TEXT")
     var kind: FestivalKind = FestivalKind.FESTIVAL,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "theme", columnDefinition = "TEXT")
+    var theme: FestivalTheme? = null,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "bloom_category", columnDefinition = "TEXT")
+    var bloomCategory: BloomCategory? = null,
+
+    @Column(name = "is_date_confirmed", nullable = false)
+    var isDateConfirmed: Boolean = true,
 ) : BaseTimeEntity() {
 
     @Id

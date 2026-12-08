@@ -16,4 +16,5 @@ data class SaveFestivalCommand(
     val phoneNumber: String?,
     val hostOrganization: String?,
     val organizingInstitution: String?,
+    val isDateConfirmed: Boolean? = null,
 )
