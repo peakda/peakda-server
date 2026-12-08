@@ -47,10 +47,26 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             ),
         )
 
-        val result = repository.findExploreCandidates(today, today.plusDays(14), PageRequest.of(0, 10))
+        val result = repository.findExploreCandidates(today, today.plusDays(14), null, PageRequest.of(0, 10))
 
         assertThat(result.map { it.name })
             .containsExactly("종료일 없음 오늘 행사", "진행 중", "트리", "내일 시작", "14일 뒤 시작", "미정")
+    }
+
+    @Test
+    fun `꽃 종류를 주면 그 꽃 축제만 후보로 고른 뒤 상한을 적용한다`() {
+        val today = LocalDate.of(2026, 4, 1)
+        repository.saveAllAndFlush(
+            listOf(
+                festival("빛 축제", today, today.plusDays(1), theme = FestivalTheme.LIGHT),
+                festival("매화 축제", today, today.plusDays(2), theme = FestivalTheme.FLOWER).apply { bloomCategory = BloomCategory.PLUM },
+                festival("벚꽃 축제", today, today.plusDays(3), theme = FestivalTheme.FLOWER).apply { bloomCategory = BloomCategory.CHERRY },
+            ),
+        )
+
+        val result = repository.findExploreCandidates(today, today.plusDays(14), BloomCategory.CHERRY, PageRequest.of(0, 1))
+
+        assertThat(result.map { it.name }).containsExactly("벚꽃 축제")
     }
 
     @Test
@@ -64,7 +80,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             ),
         )
 
-        val result = repository.findExploreCandidates(today, today.plusDays(14), PageRequest.of(0, 2))
+        val result = repository.findExploreCandidates(today, today.plusDays(14), null, PageRequest.of(0, 2))
 
         assertThat(result.map { it.name }).containsExactly("첫째", "둘째")
     }

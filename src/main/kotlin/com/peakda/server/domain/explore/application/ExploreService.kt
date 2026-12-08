@@ -203,6 +203,7 @@ class ExploreService(
         val candidates = festivalRepository.findExploreCandidates(
             today,
             until,
+            category,
             SpringPageRequest.of(0, properties.festivalCandidateSize),
         )
         val pinnedEditorials = festivalEditorialRepository.findByStatusAndPinnedAtIsNotNull(

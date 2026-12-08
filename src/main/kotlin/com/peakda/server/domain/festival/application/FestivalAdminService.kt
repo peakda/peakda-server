@@ -124,7 +124,7 @@ class FestivalAdminService(
         phoneNumber = command.phoneNumber
         hostOrganization = command.hostOrganization
         organizingInstitution = command.organizingInstitution
-        isDateConfirmed = command.isDateConfirmed
+        command.isDateConfirmed?.let { isDateConfirmed = it }
         val classification = FestivalClassification.of(command.kind, command.name)
         theme = classification.theme
         bloomCategory = classification.bloomCategory

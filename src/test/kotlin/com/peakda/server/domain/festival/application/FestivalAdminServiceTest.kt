@@ -156,6 +156,17 @@ class FestivalAdminServiceTest {
     }
 
     @Test
+    fun `수정 요청에 날짜 확정 여부가 없으면 기존 값을 유지한다`() {
+        val festival = festival(FESTIVAL_ID, FestivalSource.MANUAL).apply { isDateConfirmed = false }
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival))
+        `when`(festivalRepository.findByNameAndVenueAndStartDate(NAME, VENUE, "2026-11-14")).thenReturn(festival)
+
+        service.update(ADMIN_ID, FESTIVAL_ID, command())
+
+        assertThat(festival.isDateConfirmed).isFalse()
+    }
+
+    @Test
     fun `수정하면 날짜 확정 여부를 저장하고 종류와 이름으로 탐색 묶음을 다시 정한다`() {
         val festival = festival(FESTIVAL_ID, FestivalSource.MANUAL)
         `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival))

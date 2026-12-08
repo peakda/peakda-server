@@ -3,6 +3,7 @@ package com.peakda.server.domain.festival.repository
 import com.peakda.server.common.persistence.LastModifiedRow
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
+import com.peakda.server.domain.seasonal.entity.BloomCategory
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -96,14 +97,12 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     /** 좌표가 있는 [kind] 축제 (꽃 태깅 매칭 대상). */
     fun findByKindAndLatitudeIsNotNullAndLongitudeIsNotNull(kind: FestivalKind): List<Festival>
 
-    /**
-     * 탐색 묶음이 있고 [today] 에 진행 중이거나 [until] 까지 시작하는 축제를 화면 순서대로. 종료일이 없으면 시작일을 종료일로 본다.
-     * 상한으로 자를 때 보여 줄 축제가 남도록 날짜 확정, 진행 중(종료일 순), 시작 전(시작일 순)으로 정렬한다.
-     */
+    // 상한으로 자를 때 화면 앞쪽 축제가 남도록 날짜 확정, 진행 중(종료일 순), 시작 전(시작일 순)으로 정렬한다.
     @Query(
         """
             SELECT f FROM Festival f
             WHERE f.theme IS NOT NULL
+              AND (:bloomCategory IS NULL OR f.bloomCategory = :bloomCategory)
               AND f.startsOn <= :until
               AND COALESCE(f.endsOn, f.startsOn) >= :today
             ORDER BY
@@ -116,6 +115,7 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     fun findExploreCandidates(
         @Param("today") today: LocalDate,
         @Param("until") until: LocalDate,
+        @Param("bloomCategory") bloomCategory: BloomCategory?,
         pageable: Pageable,
     ): List<Festival>
 

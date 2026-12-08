@@ -82,7 +82,7 @@ class ExploreServiceTest {
         val festival = festival(701L, "진해 군항제", TODAY.minusDays(1), TODAY.plusDays(4))
         val curation = curationCard()
         `when`(bloomBaseDateResolver.currentBaseDate()).thenReturn(null)
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(listOf(festival))
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, festivalPageable)).thenReturn(listOf(festival))
         `when`(curationQueryService.cards(curationPageable)).thenReturn(PageImpl(listOf(curation)))
 
         val response = service.explore(USER_ID, category = null, today = TODAY)
@@ -331,7 +331,7 @@ class ExploreServiceTest {
                 landLotAddress = "전라남도 광양시 다압면",
             ),
         )
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(festivals)
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, festivalPageable)).thenReturn(festivals)
 
         val response = service.festivals(category = null, today = TODAY)
 
@@ -357,7 +357,7 @@ class ExploreServiceTest {
             FestivalEditorial(festivalId = 702L, status = FestivalEditorialStatus.PUBLISHED, pinnedAt = olderPin),
             FestivalEditorial(festivalId = 703L, status = FestivalEditorialStatus.PUBLISHED, pinnedAt = olderPin),
         )
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(festivals)
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, festivalPageable)).thenReturn(festivals)
         `when`(festivalEditorialRepository.findByStatusAndPinnedAtIsNotNull(FestivalEditorialStatus.PUBLISHED))
             .thenReturn(editorials)
         `when`(festivalEditorialRepository.findByFestivalIdInAndStatus(
@@ -380,7 +380,7 @@ class ExploreServiceTest {
         val editorials = listOf(801L, 802L, 803L).map {
             FestivalEditorial(festivalId = it, status = FestivalEditorialStatus.PUBLISHED, pinnedAt = pinAt)
         }
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(emptyList())
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, festivalPageable)).thenReturn(emptyList())
         `when`(festivalEditorialRepository.findByStatusAndPinnedAtIsNotNull(FestivalEditorialStatus.PUBLISHED))
             .thenReturn(editorials)
         `when`(festivalRepository.findAllById(listOf(801L, 802L, 803L)))
@@ -399,7 +399,7 @@ class ExploreServiceTest {
             festival(703L, "매화 축제", TODAY.plusDays(1), TODAY.plusDays(20)),
             festival(704L, "철쭉 축제", TODAY.minusDays(3), TODAY.plusDays(2)),
         )
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(festivals)
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, festivalPageable)).thenReturn(festivals)
 
         val items = service.festivals(null, TODAY).items
 
@@ -421,7 +421,7 @@ class ExploreServiceTest {
             festival(704L, "대관령 눈꽃축제", TODAY.minusDays(1), TODAY.plusDays(4)),
             festival(705L, "화천 산천어 얼음 축제", TODAY.minusDays(1), TODAY.plusDays(5)),
         )
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(festivals)
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, festivalPageable)).thenReturn(festivals)
 
         val items = service.festivals(null, TODAY).items.associateBy { it.festivalId }
 
@@ -443,7 +443,7 @@ class ExploreServiceTest {
             festival(703L, "미정 철쭉 축제", TODAY.minusDays(1), TODAY.plusDays(2), isDateConfirmed = false),
             festival(704L, "수국 축제", TODAY.plusDays(3), TODAY.plusDays(5)),
         )
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(festivals)
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, festivalPageable)).thenReturn(festivals)
         `when`(curationQueryService.cards(curationPageable)).thenReturn(PageImpl(emptyList()))
 
         val list = service.festivals(null, TODAY).items
@@ -466,7 +466,7 @@ class ExploreServiceTest {
             heroImageUrl = "https://img/hero.jpg",
             status = FestivalEditorialStatus.PUBLISHED,
         )
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(listOf(festival))
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, festivalPageable)).thenReturn(listOf(festival))
         `when`(
             festivalEditorialRepository.findByFestivalIdInAndStatus(
                 listOf(701L),
@@ -488,6 +488,7 @@ class ExploreServiceTest {
                 festival(701L, "진해 군항제", TODAY.minusDays(1), TODAY.plusDays(1)),
                 festival(702L, "광양 매화 축제", TODAY.minusDays(1), TODAY.plusDays(2)),
             ),
+            category = BloomCategory.CHERRY,
         )
         `when`(bloomBaseDateResolver.currentBaseDate()).thenReturn(BASE_DATE)
         `when`(
@@ -563,8 +564,8 @@ class ExploreServiceTest {
         stubFestivalAndCuration()
     }
 
-    private fun stubFestivalAndCuration(festivals: List<Festival> = emptyList()) {
-        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), festivalPageable)).thenReturn(festivals)
+    private fun stubFestivalAndCuration(festivals: List<Festival> = emptyList(), category: BloomCategory? = null) {
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), category, festivalPageable)).thenReturn(festivals)
         `when`(curationQueryService.cards(curationPageable)).thenReturn(PageImpl(emptyList()))
     }
 
