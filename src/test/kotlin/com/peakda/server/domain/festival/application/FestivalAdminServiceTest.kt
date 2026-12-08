@@ -8,6 +8,8 @@ import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalEditorial
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.entity.FestivalKind
+import com.peakda.server.domain.festival.entity.FestivalTheme
+import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.festival.entity.FestivalSource
 import com.peakda.server.domain.festival.exception.FestivalDuplicatedException
 import com.peakda.server.domain.festival.exception.FestivalInvalidCoordinatesException
@@ -83,6 +85,8 @@ class FestivalAdminServiceTest {
         verify(festivalRepository).saveAndFlush(captor.capture() ?: festival(Long.MIN_VALUE, FestivalSource.MANUAL))
         assertThat(captor.value.kind).isEqualTo(FestivalKind.SUNRISE)
         assertThat(captor.value.source).isEqualTo(FestivalSource.MANUAL)
+        assertThat(captor.value.theme).isEqualTo(FestivalTheme.SUNRISE)
+        assertThat(captor.value.isDateConfirmed).isTrue()
     }
 
     @Test
@@ -149,6 +153,19 @@ class FestivalAdminServiceTest {
         assertThat(festival.longitude).isNull()
         assertThat(festival.homepageUrl).isNull()
         verify(adminAuditRecorder).record(audit(AdminAuditAction.FESTIVAL_UPDATE))
+    }
+
+    @Test
+    fun `수정하면 날짜 확정 여부를 저장하고 종류와 이름으로 탐색 묶음을 다시 정한다`() {
+        val festival = festival(FESTIVAL_ID, FestivalSource.MANUAL)
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival))
+        `when`(festivalRepository.findByNameAndVenueAndStartDate("진해 벚꽃 축제", VENUE, "2026-11-14")).thenReturn(festival)
+
+        service.update(ADMIN_ID, FESTIVAL_ID, command(kind = FestivalKind.FESTIVAL).copy(name = "진해 벚꽃 축제", isDateConfirmed = false))
+
+        assertThat(festival.isDateConfirmed).isFalse()
+        assertThat(festival.theme).isEqualTo(FestivalTheme.FLOWER)
+        assertThat(festival.bloomCategory).isEqualTo(BloomCategory.CHERRY)
     }
 
     @Test

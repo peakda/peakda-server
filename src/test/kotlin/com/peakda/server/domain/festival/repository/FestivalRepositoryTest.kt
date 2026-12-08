@@ -4,6 +4,8 @@ import com.peakda.server.common.test.IntegrationTestSupport
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.entity.FestivalSource
+import com.peakda.server.domain.festival.entity.FestivalTheme
+import com.peakda.server.domain.seasonal.entity.BloomCategory
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -28,42 +30,41 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `오늘 진행 중인 축제만 종료 임박순으로 조회한다`() {
+    fun `탐색 후보는 묶음이 있고 기간 안의 축제를 확정, 진행 중 종료일 순, 시작 전 시작일 순으로 준다`() {
+        val today = LocalDate.of(2026, 4, 1)
         repository.saveAllAndFlush(
             listOf(
-                festival("이미 종료", LocalDate.of(2026, 3, 20), LocalDate.of(2026, 3, 31)),
-                festival("종료 임박", LocalDate.of(2026, 3, 30), LocalDate.of(2026, 4, 2)),
-                festival("종료 여유", LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 5)),
-                festival("종료일 없음 오늘 행사", LocalDate.of(2026, 4, 1), null),
-                festival("정규화 실패", null, null),
-                festival("아직 시작 전", LocalDate.of(2026, 4, 2), LocalDate.of(2026, 4, 5)),
+                festival("이미 종료", LocalDate.of(2026, 3, 20), LocalDate.of(2026, 3, 31), theme = FestivalTheme.FLOWER),
+                festival("진행 중", LocalDate.of(2026, 3, 30), LocalDate.of(2026, 4, 2), theme = FestivalTheme.FLOWER),
+                festival("종료일 없음 오늘 행사", today, null, theme = FestivalTheme.LIGHT),
+                festival("14일 뒤 시작", today.plusDays(14), today.plusDays(20), theme = FestivalTheme.SNOW),
+                festival("15일 뒤 시작", today.plusDays(15), today.plusDays(20), theme = FestivalTheme.FLOWER),
+                festival("묶음 없음", today, today.plusDays(3)),
+                festival("정규화 실패", null, null, theme = FestivalTheme.FLOWER),
+                festival("트리", today.minusDays(5), today.plusDays(30), FestivalKind.TREE, FestivalTheme.TREE),
+                festival("미정", today.minusDays(5), today.plusDays(1), theme = FestivalTheme.FLOWER).apply { isDateConfirmed = false },
+                festival("내일 시작", today.plusDays(1), today.plusDays(40), theme = FestivalTheme.ICE),
             ),
         )
 
-        val result = repository.findOngoing(
-            FestivalKind.FESTIVAL,
-            LocalDate.of(2026, 4, 1),
-            PageRequest.of(0, 10),
-        )
+        val result = repository.findExploreCandidates(today, today.plusDays(14), PageRequest.of(0, 10))
 
-        assertThat(result.map { it.name }).containsExactly("종료일 없음 오늘 행사", "종료 임박", "종료 여유")
+        assertThat(result.map { it.name })
+            .containsExactly("종료일 없음 오늘 행사", "진행 중", "트리", "내일 시작", "14일 뒤 시작", "미정")
     }
 
     @Test
-    fun `진행 중 축제 조회에 pageable 상한을 적용한다`() {
+    fun `탐색 후보 조회에 pageable 상한을 적용한다`() {
+        val today = LocalDate.of(2026, 4, 1)
         repository.saveAllAndFlush(
             listOf(
-                festival("첫째", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 1)),
-                festival("둘째", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 2)),
-                festival("셋째", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 3)),
+                festival("셋째", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 3), theme = FestivalTheme.FLOWER),
+                festival("첫째", LocalDate.of(2026, 3, 2), LocalDate.of(2026, 4, 1), theme = FestivalTheme.FLOWER),
+                festival("둘째", LocalDate.of(2026, 3, 3), LocalDate.of(2026, 4, 2), theme = FestivalTheme.FLOWER),
             ),
         )
 
-        val result = repository.findOngoing(
-            FestivalKind.FESTIVAL,
-            LocalDate.of(2026, 4, 1),
-            PageRequest.of(0, 2),
-        )
+        val result = repository.findExploreCandidates(today, today.plusDays(14), PageRequest.of(0, 2))
 
         assertThat(result.map { it.name }).containsExactly("첫째", "둘째")
     }
@@ -98,33 +99,23 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `진행 중 축제 조회는 요청한 종류만 돌려준다`() {
-        repository.saveAllAndFlush(
-            listOf(
-                festival("봄꽃 축제", LocalDate.of(2026, 3, 30), LocalDate.of(2026, 4, 5)),
-                festival("크리스마스 트리", LocalDate.of(2026, 3, 30), LocalDate.of(2026, 4, 5), FestivalKind.TREE),
-            ),
+    fun `upsert는 탐색 묶음과 꽃 종류를 저장하고 이름 분류가 바뀌면 고친다`() {
+        repository.upsert(command(startsOn = LocalDate.of(2026, 5, 1), endsOn = LocalDate.of(2026, 5, 5)).copy(theme = "LIGHT"))
+        entityManager.flush()
+        entityManager.clear()
+        assertThat(repository.findByNameAndVenueAndStartDate(NAME, VENUE, START_DATE)?.theme).isEqualTo(FestivalTheme.LIGHT)
+
+        val written = repository.upsert(
+            command(startsOn = LocalDate.of(2026, 5, 1), endsOn = LocalDate.of(2026, 5, 5))
+                .copy(theme = "FLOWER", bloomCategory = "CHERRY"),
         )
+        entityManager.flush()
+        entityManager.clear()
 
-        val festivals = repository.findOngoing(FestivalKind.FESTIVAL, LocalDate.of(2026, 4, 1), PageRequest.of(0, 10))
-        val trees = repository.findOngoing(FestivalKind.TREE, LocalDate.of(2026, 4, 1), PageRequest.of(0, 10))
-
-        assertThat(festivals.map { it.name }).containsExactly("봄꽃 축제")
-        assertThat(trees.map { it.name }).containsExactly("크리스마스 트리")
-    }
-
-    @Test
-    fun `id 목록 조회는 요청한 종류만 돌려준다`() {
-        val saved = repository.saveAllAndFlush(
-            listOf(
-                festival("봄꽃 축제", LocalDate.of(2026, 3, 30), LocalDate.of(2026, 4, 5)),
-                festival("크리스마스 트리", LocalDate.of(2026, 3, 30), LocalDate.of(2026, 4, 5), FestivalKind.TREE),
-            ),
-        )
-
-        val result = repository.findByIdInAndKind(saved.map { requireNotNull(it.id) }, FestivalKind.FESTIVAL)
-
-        assertThat(result.map { it.name }).containsExactly("봄꽃 축제")
+        val updated = repository.findByNameAndVenueAndStartDate(NAME, VENUE, START_DATE)
+        assertThat(written).isEqualTo(1)
+        assertThat(updated?.theme).isEqualTo(FestivalTheme.FLOWER)
+        assertThat(updated?.bloomCategory).isEqualTo(BloomCategory.CHERRY)
     }
 
     @Test
@@ -288,6 +279,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
         startsOn: LocalDate?,
         endsOn: LocalDate?,
         kind: FestivalKind = FestivalKind.FESTIVAL,
+        theme: FestivalTheme? = null,
     ): Festival = Festival(
         name = name,
         venue = "$name 장소",
@@ -296,6 +288,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
         startsOn = startsOn,
         endsOn = endsOn,
         kind = kind,
+        theme = theme,
     )
 
     private fun command(startsOn: LocalDate, endsOn: LocalDate): FestivalUpsertCommand = FestivalUpsertCommand(
@@ -317,6 +310,8 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
         referenceDate = null,
         providerInstitutionCode = null,
         providerInstitutionName = null,
+        theme = null,
+        bloomCategory = null,
     )
 
     companion object {

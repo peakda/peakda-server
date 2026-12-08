@@ -124,6 +124,10 @@ class FestivalAdminService(
         phoneNumber = command.phoneNumber
         hostOrganization = command.hostOrganization
         organizingInstitution = command.organizingInstitution
+        isDateConfirmed = command.isDateConfirmed
+        val classification = FestivalClassification.of(command.kind, command.name)
+        theme = classification.theme
+        bloomCategory = classification.bloomCategory
     }
 
     private fun record(adminId: Long, action: AdminAuditAction, festivalId: Long) {
@@ -152,6 +156,7 @@ class FestivalAdminService(
         phoneNumber = phoneNumber,
         hostOrganization = hostOrganization,
         organizingInstitution = organizingInstitution,
+        isDateConfirmed = isDateConfirmed,
         phase = FestivalPhaseResolver.resolve(startsOn, endsOn, today, festivalDetailProperties.endingSoonDays),
     )
 }
