@@ -2,6 +2,7 @@ package com.peakda.server.domain.explore.presentation.response
 
 import com.peakda.server.domain.curation.presentation.response.CurationCardResponse
 import com.peakda.server.domain.festival.application.FestivalPhase
+import com.peakda.server.domain.festival.entity.FestivalTheme
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.seasonal.entity.BloomStatus
 import io.swagger.v3.oas.annotations.media.Schema
@@ -81,7 +82,7 @@ data class ExploreResponse(
         val longitude: Double?,
     )
 
-    @Schema(description = "탐색 큐레이션 진행 중 꽃축제 카드")
+    @Schema(description = "탐색 축제 카드. 진행 중이거나 곧 시작하는 꽃, 트리, 일출, 빛, 눈, 얼음 축제")
     data class ExploreFestivalItem(
         @field:Schema(description = "축제 id", example = "701")
         val festivalId: Long,
@@ -107,11 +108,17 @@ data class ExploreResponse(
         @field:Schema(description = "오늘부터 종료일까지 남은 일수. 종료일이 없으면 null", example = "5")
         val endsInDays: Long?,
 
-        @field:Schema(description = "축제명으로 매칭된 꽃 카테고리", example = "CHERRY")
-        val category: BloomCategory,
+        @field:Schema(description = "탐색 묶음. FLOWER(꽃), TREE(트리), SUNRISE(일출), LIGHT(빛), SNOW(눈), ICE(얼음)", example = "FLOWER")
+        val theme: FestivalTheme,
 
-        @field:Schema(description = "꽃 카테고리 표시명", example = "벚꽃")
+        @field:Schema(description = "축제명으로 매칭된 꽃 카테고리. theme 이 FLOWER 가 아니면 null", example = "CHERRY")
+        val category: BloomCategory?,
+
+        @field:Schema(description = "카드의 종류 자리에 표시할 문구. 꽃이면 꽃 이름, 아니면 트리, 일출, 빛, 눈, 얼음", example = "벚꽃")
         val displayName: String,
+
+        @field:Schema(description = "날짜 확정 여부. false 면 일정 미정 행사다", example = "true")
+        val isDateConfirmed: Boolean,
 
         @field:Schema(description = "축제 위도", example = "35.1594")
         val latitude: Double?,

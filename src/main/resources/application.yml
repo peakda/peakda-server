@@ -331,6 +331,7 @@ peakda:
     peak-now-size: 10
     next-week-size: 5
     festival-size: 10
+    festival-lookahead-days: 14
     festival-candidate-size: 200
     curation-size: 5
   timing:
