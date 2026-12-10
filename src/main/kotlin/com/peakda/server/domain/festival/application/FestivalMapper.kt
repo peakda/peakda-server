@@ -48,7 +48,7 @@ fun Festival.applyUpdate(item: FestivalItem) {
     providerInstitutionName = item.insttNm.ifBlank { providerInstitutionName }
 }
 
-fun FestivalItem.toUpsertCommand(): FestivalUpsertCommand = FestivalClassification.of(FestivalKind.FESTIVAL, fstvlNm).let { classification ->
+fun FestivalItem.toUpsertCommand(seriesId: Long? = null): FestivalUpsertCommand = FestivalClassification.of(FestivalKind.FESTIVAL, fstvlNm).let { classification ->
     FestivalUpsertCommand(
     name = fstvlNm,
     venue = opar,
@@ -70,5 +70,6 @@ fun FestivalItem.toUpsertCommand(): FestivalUpsertCommand = FestivalClassificati
     providerInstitutionName = insttNm.ifBlank { null },
     theme = classification.theme?.name,
     bloomCategory = classification.bloomCategory?.name,
+    seriesId = seriesId,
     )
 }

@@ -103,6 +103,9 @@ class Festival(
 
     @Column(name = "is_date_confirmed", nullable = false)
     var isDateConfirmed: Boolean = true,
+
+    @Column(name = "series_id")
+    var seriesId: Long? = null,
 ) : BaseTimeEntity() {
 
     @Id

@@ -54,6 +54,12 @@ data class FestivalDetailResponse(
     @field:Schema(description = "서버가 판정한 축제 상태. 시작일을 판정할 수 없으면 null", example = "ENDING_SOON")
     val phase: FestivalPhase?,
 
+    @field:Schema(description = "날짜 확정 여부. false 면 일정 미정 행사다", example = "true")
+    val isDateConfirmed: Boolean,
+
+    @field:Schema(description = "같은 축제의 연도별 회차를 묶는 id. 아직 묶이지 않았으면 null", example = "31")
+    val festivalSeriesId: Long?,
+
     @get:JsonProperty("dDay")
     @field:Schema(description = "UPCOMING일 때 시작까지 남은 일수. 그 외에는 null", example = "12")
     val dDay: Long?,

@@ -47,6 +47,7 @@ class FestivalAdminServiceTest {
         festivalHighlightRepository,
         adminAuditRecorder,
         FestivalDetailProperties(endingSoonDays = 7),
+        mock(FestivalSeriesAssigner::class.java),
     )
 
     @Test

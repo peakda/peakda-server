@@ -16,7 +16,7 @@ private const val FESTIVAL_UPSERT_SQL = """
         name, venue, start_date, end_date, starts_on, ends_on, host_organization, organizing_institution,
         supporting_institution, phone_number, homepage_url, road_address, land_lot_address,
         latitude, longitude, reference_date, provider_institution_code, provider_institution_name,
-        theme, bloom_category, created_at, updated_at
+        theme, bloom_category, series_id, created_at, updated_at
     ) VALUES (
         :#{#command.name}, :#{#command.venue}, :#{#command.startDate}, :#{#command.endDate},
         :#{#command.startsOn}, :#{#command.endsOn},
@@ -24,7 +24,8 @@ private const val FESTIVAL_UPSERT_SQL = """
         :#{#command.phoneNumber}, :#{#command.homepageUrl}, :#{#command.roadAddress},
         :#{#command.landLotAddress}, :#{#command.latitude}, :#{#command.longitude},
         :#{#command.referenceDate}, :#{#command.providerInstitutionCode},
-        :#{#command.providerInstitutionName}, :#{#command.theme}, :#{#command.bloomCategory}, now(), now()
+        :#{#command.providerInstitutionName}, :#{#command.theme}, :#{#command.bloomCategory},
+        :#{#command.seriesId}, now(), now()
     )
     ON CONFLICT ON CONSTRAINT uk_festivals_name_venue_start DO UPDATE SET
         end_date = COALESCE(EXCLUDED.end_date, festivals.end_date),
@@ -44,6 +45,7 @@ private const val FESTIVAL_UPSERT_SQL = """
         provider_institution_name = COALESCE(EXCLUDED.provider_institution_name, festivals.provider_institution_name),
         theme = EXCLUDED.theme,
         bloom_category = EXCLUDED.bloom_category,
+        series_id = COALESCE(festivals.series_id, EXCLUDED.series_id),
         updated_at = now()
     WHERE festivals.source = 'PUBLIC_DATA'
       AND (
@@ -63,7 +65,8 @@ private const val FESTIVAL_UPSERT_SQL = """
         festivals.provider_institution_code,
         festivals.provider_institution_name,
         festivals.theme,
-        festivals.bloom_category
+        festivals.bloom_category,
+        festivals.series_id
       ) IS DISTINCT FROM (
         COALESCE(EXCLUDED.end_date, festivals.end_date),
         COALESCE(EXCLUDED.starts_on, festivals.starts_on),
@@ -81,14 +84,15 @@ private const val FESTIVAL_UPSERT_SQL = """
         COALESCE(EXCLUDED.provider_institution_code, festivals.provider_institution_code),
         COALESCE(EXCLUDED.provider_institution_name, festivals.provider_institution_name),
         EXCLUDED.theme,
-        EXCLUDED.bloom_category
+        EXCLUDED.bloom_category,
+        COALESCE(festivals.series_id, EXCLUDED.series_id)
       )
 """
 
 interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     fun findByNameAndVenueAndStartDate(name: String, venue: String, startDate: String): Festival?
 
-    fun findTop500ByKindAndIdGreaterThanOrderByIdAsc(kind: FestivalKind, id: Long): List<Festival>
+    fun findTop500ByIdGreaterThanOrderByIdAsc(id: Long): List<Festival>
 
 
     /** 모든 종류 축제의 id·수정 시각을 id 오름차순으로 (sitemap). */
@@ -208,4 +212,5 @@ data class FestivalUpsertCommand(
     val providerInstitutionName: String?,
     val theme: String?,
     val bloomCategory: String?,
+    val seriesId: Long? = null,
 )

@@ -31,6 +31,7 @@ class FestivalAdminService(
     private val festivalHighlightRepository: FestivalHighlightRepository,
     private val adminAuditRecorder: AdminAuditRecorder,
     private val festivalDetailProperties: FestivalDetailProperties,
+    private val seriesAssigner: FestivalSeriesAssigner,
 ) {
 
     @Transactional(readOnly = true)
@@ -128,6 +129,8 @@ class FestivalAdminService(
         val classification = FestivalClassification.of(command.kind, command.name)
         theme = classification.theme
         bloomCategory = classification.bloomCategory
+        val seriesKey = FestivalSeriesKey.of(command.name, command.roadAddress, null)
+        seriesId = seriesAssigner.idsFor(listOf(seriesKey))[seriesKey]
     }
 
     private fun record(adminId: Long, action: AdminAuditAction, festivalId: Long) {

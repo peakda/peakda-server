@@ -3,6 +3,7 @@ package com.peakda.server.domain.festival.repository
 import com.peakda.server.common.test.IntegrationTestSupport
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
+import com.peakda.server.domain.festival.entity.FestivalSeries
 import com.peakda.server.domain.festival.entity.FestivalSource
 import com.peakda.server.domain.festival.entity.FestivalTheme
 import com.peakda.server.domain.seasonal.entity.BloomCategory
@@ -23,6 +24,9 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
 
     @Autowired
     lateinit var entityManager: EntityManager
+
+    @Autowired
+    lateinit var seriesRepository: FestivalSeriesRepository
 
     @BeforeEach
     fun cleanUp() {
@@ -132,6 +136,25 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
         assertThat(written).isEqualTo(1)
         assertThat(updated?.theme).isEqualTo(FestivalTheme.FLOWER)
         assertThat(updated?.bloomCategory).isEqualTo(BloomCategory.CHERRY)
+    }
+
+    @Test
+    fun `upsert는 회차 묶음이 없을 때만 채우고 이미 있으면 유지한다`() {
+        val first = seriesRepository.saveAndFlush(FestivalSeries("GYEONGNAM:진해군항제"))
+        val second = seriesRepository.saveAndFlush(FestivalSeries("GYEONGNAM:다른축제"))
+        val base = command(startsOn = LocalDate.of(2026, 5, 1), endsOn = LocalDate.of(2026, 5, 5))
+        repository.upsert(base)
+        repository.upsert(base.copy(seriesId = first.id))
+        entityManager.flush()
+        entityManager.clear()
+        assertThat(repository.findByNameAndVenueAndStartDate(NAME, VENUE, START_DATE)?.seriesId).isEqualTo(first.id)
+
+        val written = repository.upsert(base.copy(seriesId = second.id))
+        entityManager.flush()
+        entityManager.clear()
+
+        assertThat(written).isZero()
+        assertThat(repository.findByNameAndVenueAndStartDate(NAME, VENUE, START_DATE)?.seriesId).isEqualTo(first.id)
     }
 
     @Test
