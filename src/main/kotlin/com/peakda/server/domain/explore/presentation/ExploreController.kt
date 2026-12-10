@@ -7,6 +7,7 @@ import com.peakda.server.common.security.principal.PrincipalDetails
 import com.peakda.server.domain.explore.application.ExploreSection
 import com.peakda.server.domain.explore.application.ExploreService
 import com.peakda.server.domain.explore.presentation.response.ExploreFestivalListResponse
+import com.peakda.server.domain.explore.presentation.response.ExplorePastFestivalResponse
 import com.peakda.server.domain.explore.presentation.response.ExploreResponse
 import com.peakda.server.domain.explore.presentation.response.ExploreResponse.ExploreSpotItem
 import com.peakda.server.domain.seasonal.entity.BloomCategory
@@ -48,6 +49,15 @@ class ExploreController(
     ): ResponseEntity<ApiResponse<ExploreFestivalListResponse>> {
         val response = exploreService.festivals(category, LocalDate.now(KST))
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
+    }
+
+    override fun pastFestivals(
+        year: Int?,
+        month: Int?,
+        pageRequest: PageRequest,
+    ): ResponseEntity<ApiResponse<ExplorePastFestivalResponse>> {
+        val past = exploreService.pastFestivals(year, month, pageRequest, LocalDate.now(KST))
+        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, ExplorePastFestivalResponse.from(past)))
     }
 
     companion object {

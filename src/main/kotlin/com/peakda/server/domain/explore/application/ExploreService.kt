@@ -13,6 +13,7 @@ import com.peakda.server.domain.explore.presentation.response.ExploreResponse.Ex
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.application.FestivalDetailProperties
 import com.peakda.server.domain.festival.application.FestivalPhaseResolver
+import com.peakda.server.domain.festival.entity.FestivalEditorial
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
@@ -31,6 +32,7 @@ import org.springframework.data.domain.PageRequest as SpringPageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /**
@@ -234,35 +236,79 @@ class ExploreService(
             .thenBy { if (requireNotNull(it.startsOn) > today) it.startsOn else it.endsOn ?: it.startsOn }
             .thenBy { it.id }
         val unconfirmedOrder = compareBy<Festival> { it.startsOn }.thenBy { it.id }
-        return (confirmed.sortedWith(confirmedOrder) + unconfirmed.sortedWith(unconfirmedOrder)).map { festival ->
-            val startsOn = requireNotNull(festival.startsOn)
-            val theme = requireNotNull(festival.theme)
-            ExploreFestivalItem(
-                festivalId = requireNotNull(festival.id),
-                name = festival.name,
-                venue = festival.venue,
-                region = festival.region(),
-                startsOn = startsOn,
-                endsOn = festival.endsOn,
-                endsInDays = festival.endsOn?.let { ChronoUnit.DAYS.between(today, it) },
-                theme = theme,
-                category = festival.bloomCategory,
-                displayName = festival.bloomCategory?.displayName ?: requireNotNull(theme.label),
-                isDateConfirmed = festival.isDateConfirmed,
-                latitude = festival.latitude,
-                longitude = festival.longitude,
-                homepageUrl = festival.homepageUrl,
-                thumbnailUrl = editorialsByFestivalId[festival.id]?.heroImageUrl?.let(objectKeyUrlResolver::resolve),
-                phase = requireNotNull(
-                    FestivalPhaseResolver.resolve(
-                        startsOn = startsOn,
-                        endsOn = festival.endsOn,
-                        today = today,
-                        endingSoonDays = festivalDetailProperties.endingSoonDays,
-                    ),
-                ),
-            )
+        return (confirmed.sortedWith(confirmedOrder) + unconfirmed.sortedWith(unconfirmedOrder))
+            .map { it.toFestivalItem(editorialsByFestivalId[it.id], today) }
+    }
+
+    @Transactional(readOnly = true)
+    fun pastFestivals(
+        year: Int?,
+        month: Int?,
+        pageRequest: PageRequest,
+        today: LocalDate,
+    ): ExplorePastFestivals<ExploreFestivalItem> {
+        val from = today.minusYears(1)
+        val to = today.minusDays(1)
+        val years = festivalRepository.findExploreEndedYears(from, to)
+        val selectedYear = year ?: years.firstOrNull()
+            ?: return ExplorePastFestivals(years, emptyList(), null, null, Page.empty(pageRequest.toPageable()))
+        val yearFrom = maxOf(from, LocalDate.of(selectedYear, 1, 1))
+        val yearTo = minOf(to, LocalDate.of(selectedYear, 12, 31))
+        val months = if (yearFrom > yearTo) emptyList() else festivalRepository.findExploreEndedMonths(yearFrom, yearTo)
+        val selectedMonth = month ?: months.firstOrNull()
+            ?: return ExplorePastFestivals(years, months, selectedYear, null, Page.empty(pageRequest.toPageable()))
+        val yearMonth = YearMonth.of(selectedYear, selectedMonth)
+        val monthFrom = maxOf(from, yearMonth.atDay(1))
+        val monthTo = minOf(to, yearMonth.atEndOfMonth())
+        if (monthFrom > monthTo) {
+            return ExplorePastFestivals(years, months, selectedYear, selectedMonth, Page.empty(pageRequest.toPageable()))
         }
+        val festivals = festivalRepository.findExploreEnded(monthFrom, monthTo, pageRequest.toPageable())
+        val festivalIds = festivals.content.mapNotNull(Festival::id)
+        val editorialsByFestivalId = if (festivalIds.isEmpty()) {
+            emptyMap()
+        } else {
+            festivalEditorialRepository.findByFestivalIdInAndStatus(festivalIds, FestivalEditorialStatus.PUBLISHED)
+                .associateBy { it.festivalId }
+        }
+        return ExplorePastFestivals(
+            years = years,
+            months = months,
+            year = selectedYear,
+            month = selectedMonth,
+            items = festivals.map { it.toFestivalItem(editorialsByFestivalId[it.id], today) },
+        )
+    }
+
+    private fun Festival.toFestivalItem(editorial: FestivalEditorial?, today: LocalDate): ExploreFestivalItem {
+        val startsOn = requireNotNull(startsOn)
+        val theme = requireNotNull(theme)
+        return ExploreFestivalItem(
+            festivalId = requireNotNull(id),
+            name = name,
+            venue = venue,
+            region = region(),
+            startsOn = startsOn,
+            endsOn = endsOn,
+            endsInDays = endsOn?.let { ChronoUnit.DAYS.between(today, it) },
+            theme = theme,
+            category = bloomCategory,
+            displayName = bloomCategory?.displayName ?: requireNotNull(theme.label),
+            isDateConfirmed = isDateConfirmed,
+            festivalSeriesId = seriesId,
+            latitude = latitude,
+            longitude = longitude,
+            homepageUrl = homepageUrl,
+            thumbnailUrl = editorial?.heroImageUrl?.let(objectKeyUrlResolver::resolve),
+            phase = requireNotNull(
+                FestivalPhaseResolver.resolve(
+                    startsOn = startsOn,
+                    endsOn = endsOn,
+                    today = today,
+                    endingSoonDays = festivalDetailProperties.endingSoonDays,
+                ),
+            ),
+        )
     }
 
     /** Figma 카드의 지역 표시는 도로명 주소를 우선해 공백 기준 앞 두 토큰만 사용한다. */

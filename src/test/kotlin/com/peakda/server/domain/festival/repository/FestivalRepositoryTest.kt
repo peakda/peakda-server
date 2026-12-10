@@ -158,6 +158,35 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `지난 축제 조회는 확정된 탐색 축제를 종료일 범위로 최근 끝난 순으로 주고 연도와 달을 최근 순으로 준다`() {
+        repository.saveAllAndFlush(
+            listOf(
+                festival("11월 말 종료", LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 28), theme = FestivalTheme.LIGHT),
+                festival("10월에 시작해 11월 종료", LocalDate.of(2026, 10, 28), LocalDate.of(2026, 11, 3), theme = FestivalTheme.FLOWER),
+                festival("종료일 없는 하루 행사", LocalDate.of(2026, 10, 10), null, theme = FestivalTheme.SUNRISE),
+                festival("작년 12월 종료", LocalDate.of(2025, 12, 20), LocalDate.of(2025, 12, 25), theme = FestivalTheme.TREE),
+                festival("묶음 없음", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2)),
+                festival("날짜 미정", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2), theme = FestivalTheme.SNOW)
+                    .apply { isDateConfirmed = false },
+                festival("범위 밖", LocalDate.of(2025, 12, 1), LocalDate.of(2025, 12, 9), theme = FestivalTheme.SNOW),
+            ),
+        )
+        val from = LocalDate.of(2025, 12, 10)
+        val to = LocalDate.of(2026, 12, 9)
+
+        val years = repository.findExploreEndedYears(from, to)
+        val months = repository.findExploreEndedMonths(LocalDate.of(2026, 1, 1), to)
+        val november = repository.findExploreEnded(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), PageRequest.of(0, 1))
+
+        assertThat(years).containsExactly(2026, 2025)
+        assertThat(months).containsExactly(11, 10)
+        assertThat(november.totalElements).isEqualTo(2)
+        assertThat(november.content.map { it.name }).containsExactly("11월 말 종료")
+        assertThat(repository.findExploreEnded(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), PageRequest.of(0, 10)).content.map { it.name })
+            .containsExactly("종료일 없는 하루 행사")
+    }
+
+    @Test
     fun `upsert는 같은 키의 직접 등록 행을 덮어쓰지 않는다`() {
         repository.saveAndFlush(
             Festival(

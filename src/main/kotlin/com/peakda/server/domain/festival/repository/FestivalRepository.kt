@@ -4,6 +4,7 @@ import com.peakda.server.common.persistence.LastModifiedRow
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.seasonal.entity.BloomCategory
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -122,6 +123,39 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         @Param("bloomCategory") bloomCategory: BloomCategory?,
         pageable: Pageable,
     ): List<Festival>
+
+    @Query(
+        value = """
+            SELECT DISTINCT CAST(EXTRACT(YEAR FROM COALESCE(ends_on, starts_on)) AS INTEGER) AS ended_year
+            FROM festivals
+            WHERE theme IS NOT NULL AND is_date_confirmed AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
+            ORDER BY ended_year DESC
+        """,
+        nativeQuery = true,
+    )
+    fun findExploreEndedYears(@Param("from") from: LocalDate, @Param("to") to: LocalDate): List<Int>
+
+    @Query(
+        value = """
+            SELECT DISTINCT CAST(EXTRACT(MONTH FROM COALESCE(ends_on, starts_on)) AS INTEGER) AS ended_month
+            FROM festivals
+            WHERE theme IS NOT NULL AND is_date_confirmed AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
+            ORDER BY ended_month DESC
+        """,
+        nativeQuery = true,
+    )
+    fun findExploreEndedMonths(@Param("from") from: LocalDate, @Param("to") to: LocalDate): List<Int>
+
+    @Query(
+        """
+            SELECT f FROM Festival f
+            WHERE f.theme IS NOT NULL
+              AND f.isDateConfirmed = true
+              AND COALESCE(f.endsOn, f.startsOn) BETWEEN :from AND :to
+            ORDER BY COALESCE(f.endsOn, f.startsOn) DESC, f.id DESC
+        """,
+    )
+    fun findExploreEnded(@Param("from") from: LocalDate, @Param("to") to: LocalDate, pageable: Pageable): Page<Festival>
 
     /**
      * 좌표 범위(bbox) 안에서 [from]~[to] 기간과 하루라도 겹치는 모든 종류의 축제. 종료일이 없으면 시작일을 종료일로 본다.

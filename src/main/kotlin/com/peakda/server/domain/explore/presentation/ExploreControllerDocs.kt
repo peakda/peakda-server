@@ -8,6 +8,7 @@ import com.peakda.server.common.response.ApiResponse
 import com.peakda.server.common.security.principal.PrincipalDetails
 import com.peakda.server.domain.explore.application.ExploreSection
 import com.peakda.server.domain.explore.presentation.response.ExploreFestivalListResponse
+import com.peakda.server.domain.explore.presentation.response.ExplorePastFestivalResponse
 import com.peakda.server.domain.explore.presentation.response.ExploreResponse
 import com.peakda.server.domain.explore.presentation.response.ExploreResponse.ExploreSpotItem
 import com.peakda.server.domain.seasonal.entity.BloomCategory
@@ -15,6 +16,8 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -28,7 +31,7 @@ interface ExploreControllerDocs {
         summary = "탐색 큐레이션 조회",
         description = "지금이 절정(최신 산출일 status=PEAK), " +
             "다음 주에 가면 좋을 곳(status=STARTED, 기본 5건), " +
-            "지금 열리는 축제(오늘 진행 중인 꽃축제, 종료 임박순), " +
+            "지금 열리는 축제(진행 중이거나 14일 안에 시작하는 꽃, 트리, 일출, 빛, 눈, 얼음 축제. 날짜 미정 행사는 뺀다), " +
             "큐레이션 카드(발행된 최신 주차순)를 조회한다. " +
             "개화 추정이 없으면 두 스팟 섹션은 빈 목록이다. " +
             "비로그인은 찜·알림 상태가 false이다. 명소 노출 여부는 개화 추정과 다른 도메인에서 관리하므로 " +
@@ -62,9 +65,9 @@ interface ExploreControllerDocs {
     ): ResponseEntity<ApiResponse<PageResponse<ExploreSpotItem>>>
 
     @Operation(
-        summary = "진행 중 꽃축제 전체 보기",
-        description = "오늘 진행 중인 축제 후보에서 꽃 이름이 매칭되는 축제를 " +
-            "종료 임박순으로 전량 조회한다.",
+        summary = "탐색 축제 전체 보기",
+        description = "진행 중이거나 14일 안에 시작하는 꽃, 트리, 일출, 빛, 눈, 얼음 축제를 " +
+            "고정, 진행 중(종료일 순), 시작 전(시작일 순) 다음에 날짜 미정 행사(시작일 순)로 조회한다.",
     )
     @ApiErrorResponses(ErrorCode.INVALID_REQUEST)
     @GetMapping("/festivals")
@@ -72,4 +75,19 @@ interface ExploreControllerDocs {
         @Parameter(description = "꽃 카테고리 필터", example = "CHERRY")
         @RequestParam(name = "category", required = false) category: BloomCategory?,
     ): ResponseEntity<ApiResponse<ExploreFestivalListResponse>>
+
+    @Operation(
+        summary = "지난 축제 목록",
+        description = "최근 1년 안에 끝난 탐색 축제를 종료일(없으면 시작일)이 속한 연도와 달로 고른다. " +
+            "year, month 를 빼면 가장 최근에 축제가 끝난 연도와 달로 응답한다. 날짜 미정 행사는 뺀다.",
+    )
+    @ApiErrorResponses(ErrorCode.INVALID_REQUEST)
+    @GetMapping("/festivals/past")
+    fun pastFestivals(
+        @Parameter(description = "연도", example = "2026")
+        @RequestParam(name = "year", required = false) @Min(2000) @Max(2100) year: Int?,
+        @Parameter(description = "달(1~12)", example = "11")
+        @RequestParam(name = "month", required = false) @Min(1) @Max(12) month: Int?,
+        @Valid @ModelAttribute pageRequest: PageRequest,
+    ): ResponseEntity<ApiResponse<ExplorePastFestivalResponse>>
 }

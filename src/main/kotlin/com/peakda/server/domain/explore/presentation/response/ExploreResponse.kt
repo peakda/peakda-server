@@ -120,6 +120,9 @@ data class ExploreResponse(
         @field:Schema(description = "날짜 확정 여부. false 면 일정 미정 행사다", example = "true")
         val isDateConfirmed: Boolean,
 
+        @field:Schema(description = "같은 축제의 연도별 회차를 묶는 id. 아직 묶이지 않았으면 null", example = "31")
+        val festivalSeriesId: Long?,
+
         @field:Schema(description = "축제 위도", example = "35.1594")
         val latitude: Double?,
 

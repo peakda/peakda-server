@@ -127,6 +127,7 @@ class SecurityConfigMockMvcTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = [
         "/api/home/suggestion", "/api/explore", "/api/explore/spots", "/api/explore/festivals",
+        "/api/explore/festivals/past",
         "/api/search/spots", "/api/search/trending", "/api/seasonal/blooms",
         "/api/seasonal/blooms/peak", "/api/seasonal/blooms/calendar", "/api/plants",
         "/api/plants/search", "/api/spots/preview", "/api/spots/records", "/api/sitemap",
@@ -223,6 +224,7 @@ class SecurityConfigMockMvcTest {
 
         @GetMapping(
             "/api/home/suggestion", "/api/explore", "/api/explore/spots", "/api/explore/festivals",
+            "/api/explore/festivals/past",
             "/api/search/spots", "/api/search/trending", "/api/seasonal/blooms",
             "/api/seasonal/blooms/peak", "/api/seasonal/blooms/calendar", "/api/plants",
             "/api/plants/search", "/api/spots/preview", "/api/spots/records", "/api/sitemap",
