@@ -132,7 +132,7 @@ class CardNewsAdminService(
         replacePartnerLinks(cardNewsId, command.partnerLinks, existingLinks)
     }
 
-    // 이미 공유한 /go/{id} 주소가 끊기지 않도록 남는 링크는 id 를 유지한 채 고친다.
+    // 이미 공유한 제휴 링크 이동 주소가 끊기지 않도록 남는 링크는 id 를 유지한 채 고친다.
     private fun replacePartnerLinks(
         cardNewsId: Long,
         commands: List<SaveCardNewsPartnerLinkCommand>,

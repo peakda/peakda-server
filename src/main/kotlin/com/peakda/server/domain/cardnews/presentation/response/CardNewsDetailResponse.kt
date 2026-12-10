@@ -74,7 +74,7 @@ data class CardNewsDetailResponse(
         @field:Schema(description = "버튼 문구", example = "근처 숙소 보기")
         val buttonText: String,
 
-        @field:Schema(description = "API 서버 기준 이동 경로", example = "/go/7")
+        @field:Schema(description = "API 서버 기준 이동 경로. 클릭을 기록하고 제휴 URL로 302 이동한다", example = "/api/card-news/partner-links/7/go")
         val goPath: String,
     )
 
@@ -97,7 +97,7 @@ data class CardNewsDetailResponse(
                 spots = view.spots.map(CardNewsSpotResponse::from),
                 partnerLinks = view.partnerLinks.map {
                     val linkId = requireNotNull(it.id)
-                    PartnerLink(linkId, it.sortOrder, it.name, it.buttonText, "/go/$linkId")
+                    PartnerLink(linkId, it.sortOrder, it.name, it.buttonText, "/api/card-news/partner-links/$linkId/go")
                 },
             )
         }
