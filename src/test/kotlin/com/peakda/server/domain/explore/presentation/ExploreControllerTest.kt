@@ -1,6 +1,7 @@
 package com.peakda.server.domain.explore.presentation
 
 import com.peakda.server.common.exception.GlobalExceptionHandler
+import com.peakda.server.domain.cardnews.application.CardNewsQueryService
 import com.peakda.server.domain.explore.application.ExploreService
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.params.ParameterizedTest
@@ -21,7 +22,7 @@ class ExploreControllerTest {
 
     @BeforeEach
     fun setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(ExploreController(exploreService))
+        mvc = MockMvcBuilders.standaloneSetup(ExploreController(exploreService, mock(CardNewsQueryService::class.java)))
             .setContentNegotiationManager(ContentNegotiationManager(FixedContentNegotiationStrategy(MediaType.APPLICATION_JSON)))
             .setControllerAdvice(GlobalExceptionHandler())
             .build()

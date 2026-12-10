@@ -126,6 +126,9 @@ class SecurityConfig(
                         "/api/v2/reaction-emojis",
                         "/api/curations",
                         "/api/curations/**",
+                        "/api/card-news",
+                        "/api/card-news/{id:[0-9]+}",
+                        "/go/{linkId:[0-9]+}",
                         "/api/festivals/**",
                         "/api/sitemap",
                         // 새해 일출 이벤트 페이지(별도 도메인)가 비로그인으로 부른다.

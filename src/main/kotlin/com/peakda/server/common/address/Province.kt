@@ -27,6 +27,13 @@ enum class Province(val shortName: String, private val aliases: Set<String>) {
 
         fun ofAddress(address: String?): Province? = tokens(address).firstOrNull()?.let(byName::get)
 
+        fun shortRegion(address: String?): String? {
+            val tokens = tokens(address)
+            val province = tokens.firstOrNull()?.let(byName::get) ?: return null
+            val district = tokens.getOrNull(1)?.takeIf { it.endsWith("시") || it.endsWith("군") || it.endsWith("구") }
+            return listOfNotNull(province.shortName, district).joinToString(" ")
+        }
+
         private fun tokens(address: String?): List<String> =
             address?.trim()?.split(Regex("\\s+"))?.filter { it.isNotBlank() }.orEmpty()
     }

@@ -1,0 +1,279 @@
+package com.peakda.server.domain.cardnews.application
+
+import com.peakda.server.common.test.IntegrationTestSupport
+import com.peakda.server.domain.cardnews.entity.CardNewsStatus
+import com.peakda.server.domain.cardnews.entity.CardNewsType
+import com.peakda.server.domain.cardnews.exception.CardNewsInvalidException
+import com.peakda.server.domain.cardnews.exception.CardNewsInvalidPeriodException
+import com.peakda.server.domain.cardnews.exception.CardNewsNotFoundException
+import com.peakda.server.domain.cardnews.exception.CardNewsSpotInvalidException
+import com.peakda.server.domain.cardnews.exception.CardNewsSpotRequiredException
+import com.peakda.server.domain.cardnews.exception.PartnerLinkNotFoundException
+import com.peakda.server.domain.cardnews.repository.CardNewsPartnerLinkRepository
+import com.peakda.server.domain.cardnews.repository.CardNewsRepository
+import com.peakda.server.domain.cardnews.repository.CardNewsSlideRepository
+import com.peakda.server.domain.cardnews.repository.CardNewsSpotRepository
+import com.peakda.server.domain.cardnews.repository.PartnerLinkClickRepository
+import com.peakda.server.domain.collection.entity.CollectionSeason
+import com.peakda.server.domain.spot.entity.Spot
+import com.peakda.server.domain.spot.entity.SpotFavorite
+import com.peakda.server.domain.spot.entity.SpotType
+import com.peakda.server.domain.spot.repository.SpotFavoriteRepository
+import com.peakda.server.domain.spot.repository.SpotRepository
+import jakarta.persistence.EntityManager
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.domain.PageRequest
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.LocalDate
+
+@Transactional
+class CardNewsIntegrationTest : IntegrationTestSupport() {
+
+    @Autowired lateinit var adminService: CardNewsAdminService
+    @Autowired lateinit var queryService: CardNewsQueryService
+    @Autowired lateinit var clickService: PartnerLinkClickService
+    @Autowired lateinit var cardNewsRepository: CardNewsRepository
+    @Autowired lateinit var slideRepository: CardNewsSlideRepository
+    @Autowired lateinit var cardNewsSpotRepository: CardNewsSpotRepository
+    @Autowired lateinit var partnerLinkRepository: CardNewsPartnerLinkRepository
+    @Autowired lateinit var clickRepository: PartnerLinkClickRepository
+    @Autowired lateinit var spotRepository: SpotRepository
+    @Autowired lateinit var spotFavoriteRepository: SpotFavoriteRepository
+    @Autowired lateinit var entityManager: EntityManager
+
+    @Test
+    fun `이번 주 가볼 곳은 노출 중인 대표 명소 추천 중 최근 발행 1개이고 숨긴 명소를 빼고 칩 4개까지 준다`() {
+        val sokcho = spot("속초 엑스포 타워", "강원특별자치도 속초시 엑스포로 72")
+        val hidden = spot("숨긴 명소", "충청북도 단양군 단양읍", visible = false)
+        val gyeongju = spot("경주 동궁과 월지", "경상북도 경주시 원화로 102")
+        val gangneung = spot("강릉 경포대", "강원특별자치도 강릉시 경포로 365")
+        val seoul = spot("청계천", "서울특별시 종로구 창신동")
+        val busan = spot("해운대", "부산광역시 해운대구 우동")
+        val older = create(recommendation(spots = listOf(sokcho)), publishedAt = Instant.parse("2026-12-10T00:00:00Z"))
+        val newer = create(
+            recommendation(spots = listOf(sokcho, hidden, gyeongju, gangneung, seoul, busan)),
+            publishedAt = Instant.parse("2026-12-12T00:00:00Z"),
+        )
+        create(recommendation(spots = listOf(sokcho)).copy(representative = false), publishedAt = Instant.parse("2026-12-14T00:00:00Z"))
+        create(
+            recommendation(spots = listOf(sokcho)).copy(exposureEndsOn = TODAY.minusDays(1)),
+            publishedAt = Instant.parse("2026-12-15T00:00:00Z"),
+        )
+
+        val featured = requireNotNull(queryService.explore(TODAY).featured)
+
+        assertThat(featured.card.cardNews.id).isEqualTo(newer).isNotEqualTo(older)
+        assertThat(featured.spots.map { it.spot.id }).containsExactly(sokcho, gyeongju, gangneung, seoul)
+        assertThat(featured.spots.map { it.link.chipOrder }).containsExactly(1, 3, 4, 5)
+        assertThat(featured.spots.first().region).isEqualTo("강원 속초시")
+        assertThat(featured.regionText).isEqualTo("강원·경북·서울")
+    }
+
+    @Test
+    fun `대표 글의 명소가 모두 숨겨져 있으면 이번 주 가볼 곳은 null 이다`() {
+        create(recommendation(spots = listOf(spot("숨긴 명소", "강원 속초시", visible = false))))
+
+        assertThat(queryService.explore(TODAY).featured).isNull()
+    }
+
+    @Test
+    fun `계절 이야기는 노출 중인 글만, 다른 계절은 오늘 시즌의 모음에 남긴 지난 글만, 모음은 둘 다 준다`() {
+        val inWindow = create(story(), publishedAt = Instant.parse("2026-12-15T00:00:00Z"))
+        create(story().copy(exposureStartsOn = TODAY.plusDays(1), exposureEndsOn = TODAY.plusDays(7)))
+        val keptWinter = create(
+            story().copy(exposureStartsOn = TODAY.minusDays(30), exposureEndsOn = TODAY.minusDays(20), keepInArchive = true),
+            publishedAt = Instant.parse("2026-11-20T00:00:00Z"),
+        )
+        create(story().copy(exposureStartsOn = TODAY.minusDays(30), exposureEndsOn = TODAY.minusDays(20)))
+        val keptSummer = create(
+            story().copy(season = CollectionSeason.SUMMER, exposureStartsOn = TODAY.minusDays(150), exposureEndsOn = TODAY.minusDays(140), keepInArchive = true),
+            publishedAt = Instant.parse("2026-07-20T00:00:00Z"),
+        )
+        create(story().copy(status = CardNewsStatus.DRAFT))
+
+        val explore = queryService.explore(TODAY)
+        val archive = queryService.archive(CardNewsType.SEASON_STORY, TODAY, PageRequest.of(0, 20))
+
+        assertThat(explore.seasonStories.map { it.cardNews.id }).containsExactly(inWindow)
+        assertThat(explore.otherSeasonStories.map { it.cardNews.id }).containsExactly(keptWinter)
+        assertThat(archive.content.map { it.cardNews.id }).containsExactly(inWindow, keptWinter, keptSummer)
+        assertThat(queryService.archive(CardNewsType.SPOT_RECOMMENDATION, TODAY, PageRequest.of(0, 20)).content).isEmpty()
+    }
+
+    @Test
+    fun `상세는 발행했고 노출이 시작된 글만 주고 사용자의 찜과 알림 여부, 활성 제휴 링크만 준다`() {
+        val sokcho = spot("속초 엑스포 타워", "강원특별자치도 속초시 엑스포로 72")
+        val hidden = spot("숨긴 명소", "충청북도 단양군", visible = false)
+        val jeonju = spot("전주 한옥마을", "전북특별자치도 전주시 완산구")
+        spotFavoriteRepository.saveAndFlush(SpotFavorite(userId = USER_ID, spotId = sokcho, notifyEnabled = false))
+        val id = create(
+            recommendation(spots = listOf(jeonju, hidden, sokcho)).copy(
+                partnerLinks = listOf(link("숙소", active = true), link("체험", active = false)),
+            ),
+        )
+
+        val detail = queryService.detail(id, USER_ID, TODAY)
+
+        assertThat(detail.spots.map { it.spot.id }).containsExactly(jeonju, sokcho)
+        assertThat(detail.spots.map { it.favorited }).containsExactly(false, true)
+        assertThat(detail.spots.map { it.notifyEnabled }).containsExactly(false, false)
+        assertThat(detail.spots.map { it.status }).containsOnlyNulls()
+        assertThat(detail.regionText).isEqualTo("전북·강원")
+        assertThat(detail.slides.map { it.imageKey }).containsExactly("slide-1.webp", "slide-2.webp")
+        assertThat(detail.partnerLinks.map { it.name }).containsExactly("숙소")
+        assertThat(queryService.detail(id, null, TODAY).spots.map { it.favorited }).containsOnly(false)
+
+        val draft = create(story().copy(status = CardNewsStatus.DRAFT))
+        val future = create(story().copy(exposureStartsOn = TODAY.plusDays(1), exposureEndsOn = TODAY.plusDays(2)))
+        assertThatThrownBy { queryService.detail(draft, null, TODAY) }.isInstanceOf(CardNewsNotFoundException::class.java)
+        assertThatThrownBy { queryService.detail(future, null, TODAY) }.isInstanceOf(CardNewsNotFoundException::class.java)
+    }
+
+    @Test
+    fun `수정하면 남긴 제휴 링크 id 를 유지하고 빠진 링크를 지우며 발행 시각은 다시 발행해도 유지한다`() {
+        val id = create(story().copy(partnerLinks = listOf(link("A"), link("B"))))
+        val publishedAt = cardNewsRepository.findById(id).get().publishedAt
+        val (a, b) = partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(id).map { requireNotNull(it.id) }
+
+        adminService.update(ADMIN_ID, id, story().copy(partnerLinks = listOf(link("B2", linkId = b), link("C"))))
+        flushAndClear()
+
+        val links = partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(id)
+        assertThat(links.map { it.id }).first().isEqualTo(b)
+        assertThat(links.map { it.name to it.sortOrder }).containsExactly("B2" to 1, "C" to 2)
+        assertThat(partnerLinkRepository.findById(a)).isEmpty()
+        assertThat(cardNewsRepository.findById(id).get().publishedAt).isEqualTo(publishedAt)
+
+        adminService.update(ADMIN_ID, id, story().copy(status = CardNewsStatus.DRAFT))
+        flushAndClear()
+        assertThat(cardNewsRepository.findById(id).get().publishedAt).isNull()
+        assertThat(partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(id)).isEmpty()
+    }
+
+    @Test
+    fun `저장 요청의 기간, 연결 명소, 제휴 링크를 검증한다`() {
+        val sokcho = spot("속초", "강원 속초시")
+        val other = create(story().copy(partnerLinks = listOf(link("다른 글 링크"))))
+        val otherLinkId = requireNotNull(partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(other).single().id)
+
+        assertThatThrownBy { adminService.create(ADMIN_ID, story().copy(exposureEndsOn = TODAY.minusDays(1), exposureStartsOn = TODAY)) }
+            .isInstanceOf(CardNewsInvalidPeriodException::class.java)
+        assertThatThrownBy { adminService.create(ADMIN_ID, recommendation(spots = emptyList())) }
+            .isInstanceOf(CardNewsSpotRequiredException::class.java)
+        assertThatThrownBy { adminService.create(ADMIN_ID, recommendation(spots = listOf(sokcho, sokcho))) }
+            .isInstanceOf(CardNewsSpotInvalidException::class.java)
+        assertThatThrownBy { adminService.create(ADMIN_ID, recommendation(spots = listOf(Long.MAX_VALUE))) }
+            .isInstanceOf(CardNewsSpotInvalidException::class.java)
+        assertThatThrownBy { adminService.create(ADMIN_ID, story().copy(partnerLinks = listOf(link("남의 링크", linkId = otherLinkId)))) }
+            .isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { adminService.create(ADMIN_ID, story().copy(slideImageKeys = listOf(" "))) }
+            .isInstanceOf(CardNewsInvalidException::class.java)
+        listOf("https://partner.example.com/a|b", "javascript:alert(1)", "https:///path", "ftp://partner.example.com").forEach { url ->
+            assertThatThrownBy { adminService.create(ADMIN_ID, story().copy(partnerLinks = listOf(link("잘못된 주소", url = url)))) }
+                .isInstanceOf(CardNewsInvalidException::class.java)
+        }
+        val ownLinkId = requireNotNull(partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(other).single().id)
+        assertThatThrownBy {
+            adminService.update(ADMIN_ID, other, story().copy(partnerLinks = listOf(link("A", linkId = ownLinkId), link("B", linkId = ownLinkId))))
+        }.isInstanceOf(CardNewsInvalidException::class.java)
+        assertThat(adminService.create(ADMIN_ID, recommendation(spots = emptyList()).copy(status = CardNewsStatus.DRAFT))).isPositive()
+    }
+
+    @Test
+    fun `제휴 링크 클릭은 발행한 글의 활성 링크만 기록하고 URL 을 돌려준다`() {
+        val published = create(story().copy(partnerLinks = listOf(link("숙소"), link("꺼짐", active = false))))
+        val draft = create(story().copy(status = CardNewsStatus.DRAFT, partnerLinks = listOf(link("임시"))))
+        val (active, inactive) = partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(published).map { requireNotNull(it.id) }
+        val draftLink = requireNotNull(partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(draft).single().id)
+        val clickedAt = Instant.parse("2026-12-16T03:00:00Z")
+
+        val url = clickService.click(active, "device-1", clickedAt, TODAY)
+
+        assertThat(url.toString()).isEqualTo("https://partner.example.com/sukso")
+        val click = clickRepository.findAll().single()
+        assertThat(listOf(click.linkId, click.cardNewsId)).containsExactly(active, published)
+        assertThat(click.deviceId).isEqualTo("device-1")
+        assertThat(click.clickedAt).isEqualTo(clickedAt)
+        assertThatThrownBy { clickService.click(inactive, "device-1", clickedAt, TODAY) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { clickService.click(draftLink, "device-1", clickedAt, TODAY) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { clickService.click(Long.MAX_VALUE, "device-1", clickedAt, TODAY) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { clickService.click(active, "device-1", clickedAt, LocalDate.of(2026, 12, 1)) }
+            .isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThat(clickRepository.count()).isEqualTo(1)
+
+        adminService.delete(ADMIN_ID, published)
+        flushAndClear()
+        assertThat(cardNewsRepository.findById(published)).isEmpty()
+        assertThat(slideRepository.findByCardNewsIdOrderBySortOrderAsc(published)).isEmpty()
+        assertThat(partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(published)).isEmpty()
+        assertThat(clickRepository.count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `관리자 상세는 숨긴 명소와 비활성 링크도 준다`() {
+        val hidden = spot("숨긴 명소", "충청북도 단양군", visible = false)
+        val id = create(recommendation(spots = listOf(hidden)).copy(partnerLinks = listOf(link("꺼짐", active = false))))
+
+        val detail = adminService.detail(id)
+
+        assertThat(detail.spots.map { it.spot.id }).containsExactly(hidden)
+        assertThat(detail.partnerLinks.map { it.active }).containsExactly(false)
+        assertThat(cardNewsSpotRepository.findByCardNewsIdOrderByChipOrderAsc(id).single().sourceNote).isEqualTo("구청 공지")
+    }
+
+    private fun create(command: SaveCardNewsCommand, publishedAt: Instant? = null): Long {
+        val id = adminService.create(ADMIN_ID, command)
+        if (publishedAt != null) cardNewsRepository.findById(id).get().publishedAt = publishedAt
+        flushAndClear()
+        return id
+    }
+
+    private fun flushAndClear() {
+        entityManager.flush()
+        entityManager.clear()
+    }
+
+    private fun spot(name: String, address: String, visible: Boolean = true): Long =
+        requireNotNull(
+            spotRepository.saveAndFlush(
+                Spot(type = SpotType.LOCAL, name = name, address = address, latitude = 37.5, longitude = 127.0, visible = visible),
+            ).id,
+        )
+
+    private fun recommendation(spots: List<Long>) = base(CardNewsType.SPOT_RECOMMENDATION).copy(
+        representative = true,
+        spots = spots.map { SaveCardNewsSpotCommand(it, "구청 공지", LocalDate.of(2026, 12, 8)) },
+    )
+
+    private fun story() = base(CardNewsType.SEASON_STORY)
+
+    private fun base(type: CardNewsType) = SaveCardNewsCommand(
+        type = type,
+        status = CardNewsStatus.PUBLISHED,
+        title = "제목",
+        caption = "캡션",
+        coverImageKey = "cover.webp",
+        sourceUrl = "https://www.instagram.com/p/abc/",
+        season = CollectionSeason.WINTER,
+        exposureStartsOn = TODAY.minusDays(2),
+        exposureEndsOn = TODAY.plusDays(4),
+        representative = false,
+        keepInArchive = false,
+        slideImageKeys = listOf("slide-1.webp", "slide-2.webp"),
+        spots = emptyList(),
+        partnerLinks = emptyList(),
+    )
+
+    private fun link(name: String, active: Boolean = true, linkId: Long? = null, url: String = "https://partner.example.com/sukso") =
+        SaveCardNewsPartnerLinkCommand(linkId, name, "$name 보기", url, active)
+
+    companion object {
+        private val TODAY = LocalDate.of(2026, 12, 16)
+        private const val ADMIN_ID = 1L
+        private const val USER_ID = 42L
+    }
+}

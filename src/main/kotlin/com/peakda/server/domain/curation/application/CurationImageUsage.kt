@@ -7,4 +7,6 @@ enum class CurationImageUsage {
 
     /** 챕터·추천 카드 사진. 화면에서는 가로 430px 카드로 보인다. */
     PHOTO,
+
+    CARD_NEWS,
 }

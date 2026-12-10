@@ -136,6 +136,24 @@ class SpotPreviewServiceTest {
     }
 
     @Test
+    fun `대표 상태는 프리뷰 첫 뱃지와 같고 추정이 없는 스팟은 빠진다`() {
+        val spot = attractionSpot(SPOT_ID, ATTRACTION_ID)
+        val noEstimate = attractionSpot(SPOT_ID + 1, ATTRACTION_ID + 1)
+        `when`(bloomBaseDateResolver.currentBaseDate()).thenReturn(baseDate)
+        `when`(seasonalBloomEstimateRepository.findByBaseDateAndAttractionIdIn(baseDate, listOf(ATTRACTION_ID, ATTRACTION_ID + 1)))
+            .thenReturn(
+                listOf(
+                    estimate(BloomCategory.AZALEA_KR, BloomStatus.ENDED, confidence = 0.95),
+                    estimate(BloomCategory.CHERRY, BloomStatus.PEAK, confidence = 0.8),
+                ),
+            )
+
+        val statuses = service.representativeStatuses(listOf(spot, noEstimate))
+
+        assertThat(statuses).containsExactlyEntriesOf(mapOf(SPOT_ID to BloomStatus.PEAK))
+    }
+
+    @Test
     fun `status 필터 후 뱃지가 비면 스팟 자체를 제외한다`() {
         val spot = attractionSpot(SPOT_ID, ATTRACTION_ID)
         `when`(spotRepository.findAllById(listOf(SPOT_ID))).thenReturn(listOf(spot))

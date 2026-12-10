@@ -5,6 +5,8 @@ import com.peakda.server.common.page.PageResponse
 import com.peakda.server.common.response.ApiResponse
 import com.peakda.server.common.security.principal.PrincipalDetails
 import com.peakda.server.domain.explore.application.ExploreSection
+import com.peakda.server.domain.cardnews.application.CardNewsQueryService
+import com.peakda.server.domain.cardnews.presentation.response.CardNewsExploreResponse
 import com.peakda.server.domain.explore.application.ExploreService
 import com.peakda.server.domain.explore.presentation.response.ExploreFestivalListResponse
 import com.peakda.server.domain.explore.presentation.response.ExplorePastFestivalResponse
@@ -22,6 +24,7 @@ import java.time.ZoneId
 @RequestMapping("/api/explore")
 class ExploreController(
     private val exploreService: ExploreService,
+    private val cardNewsQueryService: CardNewsQueryService,
 ) : ExploreControllerDocs {
 
     override fun explore(
@@ -29,7 +32,9 @@ class ExploreController(
         category: BloomCategory?,
     ): ResponseEntity<ApiResponse<ExploreResponse>> {
         val userId = principal?.getUser()?.id
-        val response = exploreService.explore(userId, category, LocalDate.now(KST))
+        val today = LocalDate.now(KST)
+        val response = exploreService.explore(userId, category, today)
+            .copy(cardNews = CardNewsExploreResponse.from(cardNewsQueryService.explore(today)))
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 
