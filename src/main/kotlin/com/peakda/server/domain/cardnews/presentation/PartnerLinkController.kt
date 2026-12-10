@@ -10,8 +10,9 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import java.net.URI
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 
 @RestController
@@ -25,14 +26,15 @@ class PartnerLinkController(
         val cookieDeviceId = CookieUtils.getDeviceIdFromCookies(request.cookies, cookieProperties)
             ?.takeIf(DEVICE_ID_PATTERN::matches)
         val deviceId = cookieDeviceId ?: UUID.randomUUID().toString()
-        val url = partnerLinkClickService.click(linkId, deviceId, Instant.now())
+        val location = partnerLinkClickService.click(linkId, deviceId, Instant.now(), LocalDate.now(KST))
         if (cookieDeviceId == null) {
             response.addHeader(HttpHeaders.SET_COOKIE, CookieUtils.createDeviceIdCookie(deviceId, cookieProperties).toString())
         }
-        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(url)).build()
+        return ResponseEntity.status(HttpStatus.FOUND).location(location).build()
     }
 
     companion object {
+        private val KST = ZoneId.of("Asia/Seoul")
         private val DEVICE_ID_PATTERN = Regex("^[!-~]{1,100}$")
     }
 }

@@ -11,4 +11,6 @@ class CardNewsSpotRequiredException : BusinessException(ErrorCode.CARD_NEWS_SPOT
 
 class CardNewsSpotInvalidException : BusinessException(ErrorCode.CARD_NEWS_SPOT_INVALID)
 
+class CardNewsInvalidException : BusinessException(ErrorCode.INVALID_REQUEST)
+
 class PartnerLinkNotFoundException : BusinessException(ErrorCode.PARTNER_LINK_NOT_FOUND)

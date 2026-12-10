@@ -10,6 +10,7 @@ import com.peakda.server.domain.cardnews.entity.CardNewsSlide
 import com.peakda.server.domain.cardnews.entity.CardNewsSpot
 import com.peakda.server.domain.cardnews.entity.CardNewsStatus
 import com.peakda.server.domain.cardnews.entity.CardNewsType
+import com.peakda.server.domain.cardnews.exception.CardNewsInvalidException
 import com.peakda.server.domain.cardnews.exception.CardNewsInvalidPeriodException
 import com.peakda.server.domain.cardnews.exception.CardNewsNotFoundException
 import com.peakda.server.domain.cardnews.exception.CardNewsSpotInvalidException
@@ -78,7 +79,11 @@ class CardNewsAdminService(
     private fun find(id: Long): CardNews = cardNewsRepository.findById(id).orElseThrow { CardNewsNotFoundException() }
 
     private fun validate(command: SaveCardNewsCommand, existingLinkIds: Set<Long>) {
-        if (!existingLinkIds.containsAll(command.partnerLinks.mapNotNull { it.linkId })) throw PartnerLinkNotFoundException()
+        if (command.slideImageKeys.any { it.isBlank() || it.length > MAX_IMAGE_KEY_LENGTH }) throw CardNewsInvalidException()
+        if (command.partnerLinks.any { !PartnerLinkUrl.isValid(it.url) }) throw CardNewsInvalidException()
+        val linkIds = command.partnerLinks.mapNotNull { it.linkId }
+        if (linkIds.size != linkIds.toSet().size) throw CardNewsInvalidException()
+        if (!existingLinkIds.containsAll(linkIds)) throw PartnerLinkNotFoundException()
         if (command.exposureEndsOn.isBefore(command.exposureStartsOn)) throw CardNewsInvalidPeriodException()
         val spotIds = command.spots.map { it.spotId }
         if (spotIds.size != spotIds.toSet().size) throw CardNewsSpotInvalidException()
@@ -156,6 +161,10 @@ class CardNewsAdminService(
                 link.active = command.active
             }
         }
+    }
+
+    companion object {
+        private const val MAX_IMAGE_KEY_LENGTH = 500
     }
 
     private fun audit(adminId: Long, action: AdminAuditAction, cardNewsId: Long) {

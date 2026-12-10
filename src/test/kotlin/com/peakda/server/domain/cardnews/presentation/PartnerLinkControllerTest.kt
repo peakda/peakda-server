@@ -21,7 +21,9 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.accept.ContentNegotiationManager
 import org.springframework.web.accept.FixedContentNegotiationStrategy
+import java.net.URI
 import java.time.Instant
+import java.time.LocalDate
 
 class PartnerLinkControllerTest {
     private val clickService = mock(PartnerLinkClickService::class.java)
@@ -39,7 +41,7 @@ class PartnerLinkControllerTest {
 
     @Test
     fun `기기 쿠키가 있으면 그 값으로 기록하고 쿠키를 새로 쓰지 않고 제휴 URL로 이동한다`() {
-        `when`(clickService.click(anyLong(), anyString(), anyInstant())).thenReturn("https://partner.example.com/stay?id=1")
+        `when`(clickService.click(anyLong(), anyString(), anyInstant(), anyDate())).thenReturn(URI("https://partner.example.com/stay?id=1"))
 
         mvc.perform(get("/go/7").cookie(Cookie("device-id", "device-abc")))
             .andExpect(status().isFound)
@@ -47,13 +49,13 @@ class PartnerLinkControllerTest {
             .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
 
         val deviceId = ArgumentCaptor.forClass(String::class.java)
-        verify(clickService).click(org.mockito.ArgumentMatchers.eq(7L), deviceId.capture() ?: "", anyInstant())
+        verify(clickService).click(org.mockito.ArgumentMatchers.eq(7L), deviceId.capture() ?: "", anyInstant(), anyDate())
         org.assertj.core.api.Assertions.assertThat(deviceId.value).isEqualTo("device-abc")
     }
 
     @Test
     fun `기기 쿠키가 없으면 새 기기 ID 를 발급한다`() {
-        `when`(clickService.click(anyLong(), anyString(), anyInstant())).thenReturn("https://partner.example.com/")
+        `when`(clickService.click(anyLong(), anyString(), anyInstant(), anyDate())).thenReturn(URI("https://partner.example.com/"))
 
         mvc.perform(get("/go/7"))
             .andExpect(status().isFound)
@@ -62,7 +64,7 @@ class PartnerLinkControllerTest {
 
     @Test
     fun `링크가 없거나 꺼져 있으면 404 이고 쿠키를 쓰지 않는다`() {
-        `when`(clickService.click(anyLong(), anyString(), anyInstant())).thenThrow(PartnerLinkNotFoundException())
+        `when`(clickService.click(anyLong(), anyString(), anyInstant(), anyDate())).thenThrow(PartnerLinkNotFoundException())
 
         mvc.perform(get("/go/7"))
             .andExpect(status().isNotFound)
@@ -72,4 +74,6 @@ class PartnerLinkControllerTest {
     private fun anyString(): String = org.mockito.ArgumentMatchers.anyString() ?: ""
 
     private fun anyInstant(): Instant = org.mockito.ArgumentMatchers.any(Instant::class.java) ?: Instant.EPOCH
+
+    private fun anyDate(): LocalDate = org.mockito.ArgumentMatchers.any(LocalDate::class.java) ?: LocalDate.EPOCH
 }

@@ -3,6 +3,7 @@ package com.peakda.server.domain.cardnews.application
 import com.peakda.server.common.test.IntegrationTestSupport
 import com.peakda.server.domain.cardnews.entity.CardNewsStatus
 import com.peakda.server.domain.cardnews.entity.CardNewsType
+import com.peakda.server.domain.cardnews.exception.CardNewsInvalidException
 import com.peakda.server.domain.cardnews.exception.CardNewsInvalidPeriodException
 import com.peakda.server.domain.cardnews.exception.CardNewsNotFoundException
 import com.peakda.server.domain.cardnews.exception.CardNewsSpotInvalidException
@@ -169,6 +170,16 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
             .isInstanceOf(CardNewsSpotInvalidException::class.java)
         assertThatThrownBy { adminService.create(ADMIN_ID, story().copy(partnerLinks = listOf(link("남의 링크", linkId = otherLinkId)))) }
             .isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { adminService.create(ADMIN_ID, story().copy(slideImageKeys = listOf(" "))) }
+            .isInstanceOf(CardNewsInvalidException::class.java)
+        listOf("https://partner.example.com/a|b", "javascript:alert(1)", "https:///path", "ftp://partner.example.com").forEach { url ->
+            assertThatThrownBy { adminService.create(ADMIN_ID, story().copy(partnerLinks = listOf(link("잘못된 주소", url = url)))) }
+                .isInstanceOf(CardNewsInvalidException::class.java)
+        }
+        val ownLinkId = requireNotNull(partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(other).single().id)
+        assertThatThrownBy {
+            adminService.update(ADMIN_ID, other, story().copy(partnerLinks = listOf(link("A", linkId = ownLinkId), link("B", linkId = ownLinkId))))
+        }.isInstanceOf(CardNewsInvalidException::class.java)
         assertThat(adminService.create(ADMIN_ID, recommendation(spots = emptyList()).copy(status = CardNewsStatus.DRAFT))).isPositive()
     }
 
@@ -180,16 +191,19 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
         val draftLink = requireNotNull(partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(draft).single().id)
         val clickedAt = Instant.parse("2026-12-16T03:00:00Z")
 
-        val url = clickService.click(active, "device-1", clickedAt)
+        val url = clickService.click(active, "device-1", clickedAt, TODAY)
 
-        assertThat(url).isEqualTo("https://partner.example.com/숙소")
+        assertThat(url.toString()).isEqualTo("https://partner.example.com/sukso")
         val click = clickRepository.findAll().single()
         assertThat(listOf(click.linkId, click.cardNewsId)).containsExactly(active, published)
         assertThat(click.deviceId).isEqualTo("device-1")
         assertThat(click.clickedAt).isEqualTo(clickedAt)
-        assertThatThrownBy { clickService.click(inactive, "device-1", clickedAt) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
-        assertThatThrownBy { clickService.click(draftLink, "device-1", clickedAt) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
-        assertThatThrownBy { clickService.click(Long.MAX_VALUE, "device-1", clickedAt) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { clickService.click(inactive, "device-1", clickedAt, TODAY) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { clickService.click(draftLink, "device-1", clickedAt, TODAY) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { clickService.click(Long.MAX_VALUE, "device-1", clickedAt, TODAY) }.isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThatThrownBy { clickService.click(active, "device-1", clickedAt, LocalDate.of(2026, 12, 1)) }
+            .isInstanceOf(PartnerLinkNotFoundException::class.java)
+        assertThat(clickRepository.count()).isEqualTo(1)
 
         adminService.delete(ADMIN_ID, published)
         flushAndClear()
@@ -254,8 +268,8 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
         partnerLinks = emptyList(),
     )
 
-    private fun link(name: String, active: Boolean = true, linkId: Long? = null) =
-        SaveCardNewsPartnerLinkCommand(linkId, name, "$name 보기", "https://partner.example.com/$name", active)
+    private fun link(name: String, active: Boolean = true, linkId: Long? = null, url: String = "https://partner.example.com/sukso") =
+        SaveCardNewsPartnerLinkCommand(linkId, name, "$name 보기", url, active)
 
     companion object {
         private val TODAY = LocalDate.of(2026, 12, 16)
