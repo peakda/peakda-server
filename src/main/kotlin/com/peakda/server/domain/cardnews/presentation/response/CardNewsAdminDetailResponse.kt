@@ -61,7 +61,7 @@ data class CardNewsAdminDetailResponse(
     @field:Schema(description = "제휴 링크. 비활성 포함, 버튼 순서대로")
     val partnerLinks: List<PartnerLink>,
 ) {
-    @Schema(description = "슬라이드")
+    @Schema(name = "CardNewsAdminSlideResponse", description = "슬라이드")
     data class Slide(
         @field:Schema(description = "objectKey")
         val imageKey: String,
@@ -70,7 +70,7 @@ data class CardNewsAdminDetailResponse(
         val imagePreviewUrl: String?,
     )
 
-    @Schema(description = "연결 명소")
+    @Schema(name = "CardNewsAdminSpotResponse", description = "연결 명소")
     data class Spot(
         @field:Schema(description = "명소 id", example = "100")
         val spotId: Long,
@@ -91,7 +91,7 @@ data class CardNewsAdminDetailResponse(
         val checkedOn: LocalDate?,
     )
 
-    @Schema(description = "제휴 링크")
+    @Schema(name = "CardNewsAdminPartnerLinkResponse", description = "제휴 링크")
     data class PartnerLink(
         @field:Schema(description = "링크 id", example = "7")
         val linkId: Long,

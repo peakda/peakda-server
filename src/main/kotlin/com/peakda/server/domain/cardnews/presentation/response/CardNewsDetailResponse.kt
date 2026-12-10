@@ -51,7 +51,7 @@ data class CardNewsDetailResponse(
     @field:Schema(description = "활성 제휴 링크. 버튼 순서대로")
     val partnerLinks: List<PartnerLink>,
 ) {
-    @Schema(description = "슬라이드")
+    @Schema(name = "CardNewsSlideResponse", description = "슬라이드")
     data class Slide(
         @field:Schema(description = "순서(1부터)", example = "1")
         val order: Int,
@@ -60,7 +60,7 @@ data class CardNewsDetailResponse(
         val imageUrl: String?,
     )
 
-    @Schema(description = "제휴 링크. 버튼을 누르면 goPath 로 이동시킨다(클릭을 기록하고 제휴 URL로 302)")
+    @Schema(name = "CardNewsPartnerLinkResponse", description = "제휴 링크. 버튼을 누르면 goPath 로 이동시킨다(클릭을 기록하고 제휴 URL로 302)")
     data class PartnerLink(
         @field:Schema(description = "링크 id", example = "7")
         val linkId: Long,
