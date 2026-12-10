@@ -18,10 +18,17 @@ class FestivalSeriesKeyTest {
     }
 
     @Test
-    fun `시도가 다르면 다른 키이고 시도를 모르면 이름만으로 만든다`() {
+    fun `시도가 다르면 다른 키이고 시도를 모르면 묶지 않는다`() {
         assertThat(FestivalSeriesKey.of("빛축제", "서울특별시 중구", null)).isEqualTo("SEOUL:빛축제")
         assertThat(FestivalSeriesKey.of("빛축제", "부산광역시 해운대구", null)).isEqualTo("BUSAN:빛축제")
-        assertThat(FestivalSeriesKey.of("빛축제", null, null)).isEqualTo(":빛축제")
+        assertThat(FestivalSeriesKey.of("빛축제", null, null)).isNull()
+        assertThat(FestivalSeriesKey.of("빛축제", "어딘가 중구", null)).isNull()
+    }
+
+    @Test
+    fun `더 긴 숫자 안의 연도와 회차는 지우지 않는다`() {
+        assertThat(FestivalSeriesKey.of("12000보 걷기 축제", "서울 중구", null)).isEqualTo("SEOUL:12000보걷기축제")
+        assertThat(FestivalSeriesKey.of("제12회 12000보 걷기 축제", "서울 중구", null)).isEqualTo("SEOUL:12000보걷기축제")
     }
 
     @Test

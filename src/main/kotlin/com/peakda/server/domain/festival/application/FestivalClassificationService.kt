@@ -21,10 +21,10 @@ class FestivalClassificationService(
                 val festivals = festivalRepository.findTop500ByIdGreaterThanOrderByIdAsc(cursor)
                 val seriesKeys = festivals.filter { it.seriesId == null }
                     .associateWith { FestivalSeriesKey.of(it.name, it.roadAddress, it.landLotAddress) }
-                val seriesIds = seriesAssigner.idsFor(seriesKeys.values.toSet())
+                val seriesIds = seriesAssigner.idsFor(seriesKeys.values.filterNotNull().toSet())
                 festivals.forEach { festival ->
                     val classification = FestivalClassification.of(festival.kind, festival.name)
-                    val seriesId = festival.seriesId ?: seriesIds[seriesKeys.getValue(festival)]
+                    val seriesId = festival.seriesId ?: seriesKeys[festival]?.let(seriesIds::get)
                     if (festival.theme != classification.theme ||
                         festival.bloomCategory != classification.bloomCategory ||
                         festival.seriesId != seriesId

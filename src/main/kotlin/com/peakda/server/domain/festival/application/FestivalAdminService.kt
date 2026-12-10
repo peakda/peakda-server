@@ -130,7 +130,7 @@ class FestivalAdminService(
         theme = classification.theme
         bloomCategory = classification.bloomCategory
         val seriesKey = FestivalSeriesKey.of(command.name, command.roadAddress, null)
-        seriesId = seriesAssigner.idsFor(listOf(seriesKey))[seriesKey]
+        seriesId = seriesKey?.let { seriesAssigner.idsFor(listOf(it))[it] }
     }
 
     private fun record(adminId: Long, action: AdminAuditAction, festivalId: Long) {

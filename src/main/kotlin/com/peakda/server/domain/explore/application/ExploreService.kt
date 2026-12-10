@@ -250,7 +250,7 @@ class ExploreService(
         val from = today.minusYears(1)
         val to = today.minusDays(1)
         val years = festivalRepository.findExploreEndedYears(from, to)
-        val selectedYear = year ?: years.firstOrNull()
+        val selectedYear = year ?: month?.let { latestYearOf(it, to) } ?: years.firstOrNull()
             ?: return ExplorePastFestivals(years, emptyList(), null, null, Page.empty(pageRequest.toPageable()))
         val yearFrom = maxOf(from, LocalDate.of(selectedYear, 1, 1))
         val yearTo = minOf(to, LocalDate.of(selectedYear, 12, 31))
@@ -279,6 +279,9 @@ class ExploreService(
             items = festivals.map { it.toFestivalItem(editorialsByFestivalId[it.id], today) },
         )
     }
+
+    private fun latestYearOf(month: Int, until: LocalDate): Int =
+        if (month <= until.monthValue) until.year else until.year - 1
 
     private fun Festival.toFestivalItem(editorial: FestivalEditorial?, today: LocalDate): ExploreFestivalItem {
         val startsOn = requireNotNull(startsOn)

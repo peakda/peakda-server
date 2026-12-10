@@ -47,7 +47,7 @@ class FestivalClassificationServiceTest : IntegrationTestSupport() {
         val changed = service.reclassifyFestivals()
 
         val byName = repository.findAllById(saved.map { requireNotNull(it.id) }).associateBy { it.name }
-        assertThat(changed).isEqualTo(5)
+        assertThat(changed).isEqualTo(2)
         assertThat(byName.getValue("진해 벚꽃 축제").theme).isEqualTo(FestivalTheme.FLOWER)
         assertThat(byName.getValue("진해 벚꽃 축제").bloomCategory).isEqualTo(BloomCategory.CHERRY)
         assertThat(byName.getValue("서울 빛초롱").theme).isEqualTo(FestivalTheme.LIGHT)

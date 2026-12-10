@@ -15,7 +15,7 @@ class FestivalSeriesAssigner(
         val existing = festivalSeriesRepository.findBySeriesKeyIn(seriesKeys).associate { it.seriesKey to requireNotNull(it.id) }
         val missing = seriesKeys.filterNot(existing::containsKey).distinct()
         if (missing.isEmpty()) return existing
-        missing.forEach(festivalSeriesRepository::insertIfAbsent)
+        missing.sorted().forEach(festivalSeriesRepository::insertIfAbsent)
         return existing + festivalSeriesRepository.findBySeriesKeyIn(missing).associate { it.seriesKey to requireNotNull(it.id) }
     }
 }

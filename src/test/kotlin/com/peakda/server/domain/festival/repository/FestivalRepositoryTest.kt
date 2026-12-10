@@ -169,6 +169,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
                 festival("날짜 미정", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2), theme = FestivalTheme.SNOW)
                     .apply { isDateConfirmed = false },
                 festival("범위 밖", LocalDate.of(2025, 12, 1), LocalDate.of(2025, 12, 9), theme = FestivalTheme.SNOW),
+                festival("시작일 없음", null, LocalDate.of(2026, 9, 5), theme = FestivalTheme.LIGHT),
             ),
         )
         val from = LocalDate.of(2025, 12, 10)

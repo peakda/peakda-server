@@ -700,6 +700,22 @@ class ExploreServiceTest {
     }
 
     @Test
+    fun `지난 축제에서 달만 고르면 1년 안의 가장 최근 그 달을 조회한다`() {
+        val pageRequest = PageRequest(page = 0, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(TODAY.minusYears(1), TODAY.minusDays(1))).thenReturn(listOf(2026, 2025))
+        `when`(festivalRepository.findExploreEndedMonths(TODAY.minusYears(1), LocalDate.of(2025, 12, 31))).thenReturn(listOf(11))
+        `when`(
+            festivalRepository.findExploreEnded(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 11, 30), pageRequest.toPageable()),
+        ).thenReturn(PageImpl(emptyList(), pageRequest.toPageable(), 0))
+
+        val past = service.pastFestivals(year = null, month = 11, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(past.year).isEqualTo(2025)
+        assertThat(past.month).isEqualTo(11)
+        verify(festivalRepository).findExploreEnded(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 11, 30), pageRequest.toPageable())
+    }
+
+    @Test
     fun `1년 범위 밖의 달이나 끝난 축제가 없으면 빈 목록을 준다`() {
         val pageRequest = PageRequest(page = 0, size = 20)
         `when`(festivalRepository.findExploreEndedYears(TODAY.minusYears(1), TODAY.minusDays(1))).thenReturn(emptyList())

@@ -19,8 +19,8 @@ class FestivalSyncService(
         val validItems = items
             .filter { it.fstvlNm.isNotBlank() && it.opar.isNotBlank() && it.fstvlStartDate.isNotBlank() }
         val seriesKeys = validItems.associateWith { FestivalSeriesKey.of(it.fstvlNm, it.rdnmadr, it.lnmadr) }
-        val seriesIds = seriesAssigner.idsFor(seriesKeys.values.toSet())
-        validItems.forEach { repository.upsert(it.toUpsertCommand(seriesIds[seriesKeys.getValue(it)])) }
+        val seriesIds = seriesAssigner.idsFor(seriesKeys.values.filterNotNull().toSet())
+        validItems.forEach { item -> repository.upsert(item.toUpsertCommand(seriesKeys[item]?.let(seriesIds::get))) }
         return validItems.size
     }
 }

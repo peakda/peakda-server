@@ -128,7 +128,8 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         value = """
             SELECT DISTINCT CAST(EXTRACT(YEAR FROM COALESCE(ends_on, starts_on)) AS INTEGER) AS ended_year
             FROM festivals
-            WHERE theme IS NOT NULL AND is_date_confirmed AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
+            WHERE theme IS NOT NULL AND is_date_confirmed AND starts_on IS NOT NULL
+              AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
             ORDER BY ended_year DESC
         """,
         nativeQuery = true,
@@ -139,7 +140,8 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         value = """
             SELECT DISTINCT CAST(EXTRACT(MONTH FROM COALESCE(ends_on, starts_on)) AS INTEGER) AS ended_month
             FROM festivals
-            WHERE theme IS NOT NULL AND is_date_confirmed AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
+            WHERE theme IS NOT NULL AND is_date_confirmed AND starts_on IS NOT NULL
+              AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
             ORDER BY ended_month DESC
         """,
         nativeQuery = true,
@@ -151,6 +153,7 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
             SELECT f FROM Festival f
             WHERE f.theme IS NOT NULL
               AND f.isDateConfirmed = true
+              AND f.startsOn IS NOT NULL
               AND COALESCE(f.endsOn, f.startsOn) BETWEEN :from AND :to
             ORDER BY COALESCE(f.endsOn, f.startsOn) DESC, f.id DESC
         """,
