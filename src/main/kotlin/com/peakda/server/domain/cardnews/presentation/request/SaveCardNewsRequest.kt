@@ -78,7 +78,7 @@ data class SaveCardNewsRequest(
     @field:Schema(description = "제휴 링크(최대 2개). 배열 순서가 버튼 순서다")
     val partnerLinks: List<PartnerLink> = emptyList(),
 ) {
-    @Schema(description = "카드뉴스 연결 명소 입력")
+    @Schema(name = "SaveCardNewsSpotRequest", description = "카드뉴스 연결 명소 입력")
     data class Spot(
         @field:NotNull
         @field:Schema(description = "명소 id", example = "100")
@@ -92,7 +92,7 @@ data class SaveCardNewsRequest(
         val checkedOn: LocalDate? = null,
     )
 
-    @Schema(description = "카드뉴스 제휴 링크 입력")
+    @Schema(name = "SaveCardNewsPartnerLinkRequest", description = "카드뉴스 제휴 링크 입력")
     data class PartnerLink(
         @field:Schema(description = "기존 링크 id. 새 링크면 null. 같은 id 를 보내면 공유한 /go 주소가 유지된다", example = "7")
         val linkId: Long? = null,

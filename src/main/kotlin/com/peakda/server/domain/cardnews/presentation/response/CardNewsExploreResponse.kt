@@ -15,7 +15,7 @@ data class CardNewsExploreResponse(
     @field:Schema(description = "알고 가면 다른 계절. 오늘 시즌과 같은 시즌의 지난 계절 이야기(모음에 남긴 글) 최근 4개")
     val otherSeasonStories: List<CardNewsCardResponse>,
 ) {
-    @Schema(description = "이번 주 가볼 곳")
+    @Schema(name = "CardNewsFeaturedResponse", description = "이번 주 가볼 곳")
     data class Featured(
         @field:Schema(description = "카드뉴스 카드")
         val card: CardNewsCardResponse,
@@ -26,7 +26,7 @@ data class CardNewsExploreResponse(
         @field:Schema(description = "장소 칩. 칩 순서대로 최대 4개, 숨긴 명소는 뺀다")
         val spots: List<Chip>,
     ) {
-        @Schema(description = "장소 칩. 찜, 개화 상태는 상세에서 준다")
+        @Schema(name = "CardNewsChipResponse", description = "장소 칩. 찜, 개화 상태는 상세에서 준다")
         data class Chip(
             @field:Schema(description = "칩 순서(1부터)", example = "1")
             val chipOrder: Int,
