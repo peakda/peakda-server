@@ -28,6 +28,9 @@ data class CardNewsSpotResponse(
     @field:Schema(description = "경도", example = "128.6")
     val longitude: Double,
 
+    @field:Schema(description = "노출 여부. false 면 관리자가 숨기거나 노출 조건에서 빠진 명소다", example = "true")
+    val visible: Boolean,
+
     @field:Schema(description = "명소 목록과 같은 대표 개화 상태. 개화 추정이 없으면 null", example = "PEAK")
     val status: BloomStatus?,
 
@@ -52,6 +55,7 @@ data class CardNewsSpotResponse(
             address = view.spot.address,
             latitude = view.spot.latitude,
             longitude = view.spot.longitude,
+            visible = view.spot.visible,
             status = view.status,
             favorited = view.favorited,
             notifyEnabled = view.notifyEnabled,

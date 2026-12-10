@@ -3,10 +3,12 @@ package com.peakda.server.domain.cardnews.application
 import com.peakda.server.common.address.Province
 import com.peakda.server.common.storage.ObjectKeyUrlResolver
 import com.peakda.server.domain.cardnews.entity.CardNews
+import com.peakda.server.domain.cardnews.entity.CardNewsSpot
 import com.peakda.server.domain.cardnews.repository.CardNewsPartnerLinkRepository
 import com.peakda.server.domain.cardnews.repository.CardNewsSlideRepository
 import com.peakda.server.domain.cardnews.repository.CardNewsSpotRepository
 import com.peakda.server.domain.spot.application.SpotPreviewService
+import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.repository.SpotFavoriteRepository
 import com.peakda.server.domain.spot.repository.SpotRepository
 import org.springframework.stereotype.Component
@@ -24,21 +26,35 @@ class CardNewsViewAssembler(
     fun card(cardNews: CardNews): CardNewsCardView =
         CardNewsCardView(cardNews, objectKeyUrlResolver.resolve(cardNews.coverImageKey))
 
+    fun cardsWithSpots(cardNewsList: List<CardNews>): List<CardNewsCardView> {
+        if (cardNewsList.isEmpty()) return emptyList()
+        val links = cardNewsSpotRepository.findByCardNewsIdInOrderByCardNewsIdAscChipOrderAsc(cardNewsList.map { requireNotNull(it.id) })
+        val spotsById = if (links.isEmpty()) {
+            emptyMap()
+        } else {
+            spotRepository.findAllById(links.map { it.spotId }.distinct()).filter { it.visible }.associateBy { requireNotNull(it.id) }
+        }
+        val chipsByCardNewsId = links.groupBy { it.cardNewsId }.mapValues { (_, cardNewsLinks) ->
+            cardNewsLinks.mapNotNull { link -> spotsById[link.spotId]?.let { chip(link, it) } }
+        }
+        return cardNewsList.map { card(it).copy(spots = chipsByCardNewsId[it.id].orEmpty()) }
+    }
+
     fun featured(cardNews: CardNews, maxSpots: Int): CardNewsFeaturedView? {
         val spots = spots(cardNews, userId = null, includeHidden = false, withStatus = false)
-            .take(maxSpots)
         if (spots.isEmpty()) return null
-        return CardNewsFeaturedView(card(cardNews), regionText(spots), spots)
+        val chips = spots.take(maxSpots)
+        return CardNewsFeaturedView(card(cardNews).copy(spots = spots), regionText(chips), chips)
     }
 
     fun detail(cardNews: CardNews, userId: Long?, forAdmin: Boolean): CardNewsDetailView {
         val cardNewsId = requireNotNull(cardNews.id)
-        val spots = spots(cardNews, userId, includeHidden = forAdmin, withStatus = !forAdmin)
+        val spots = spots(cardNews, userId, includeHidden = true, withStatus = !forAdmin)
         return CardNewsDetailView(
             card = card(cardNews),
             slides = slideRepository.findByCardNewsIdOrderBySortOrderAsc(cardNewsId)
                 .map { CardNewsSlideView(it.sortOrder, it.imageKey, objectKeyUrlResolver.resolve(it.imageKey)) },
-            regionText = regionText(spots.filter { it.spot.visible }),
+            regionText = regionText(spots),
             spots = spots,
             partnerLinks = partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(cardNewsId)
                 .filter { forAdmin || it.active },
@@ -64,16 +80,22 @@ class CardNewsViewAssembler(
         return links.mapNotNull { link ->
             val spot = spotsById[link.spotId] ?: return@mapNotNull null
             val favorite = favorites[link.spotId]
-            CardNewsSpotView(
-                link = link,
-                spot = spot,
-                region = Province.shortRegion(spot.address),
+            chip(link, spot).copy(
                 status = statuses[link.spotId],
                 favorited = favorite != null,
                 notifyEnabled = favorite?.notifyEnabled ?: false,
             )
         }
     }
+
+    private fun chip(link: CardNewsSpot, spot: Spot) = CardNewsSpotView(
+        link = link,
+        spot = spot,
+        region = Province.shortRegion(spot.address),
+        status = null,
+        favorited = false,
+        notifyEnabled = false,
+    )
 
     private fun regionText(spots: List<CardNewsSpotView>): String? =
         spots.mapNotNull { Province.ofAddress(it.spot.address)?.shortName }

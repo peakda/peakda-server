@@ -71,6 +71,7 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
         assertThat(featured.spots.map { it.link.chipOrder }).containsExactly(1, 3, 4, 5)
         assertThat(featured.spots.first().region).isEqualTo("강원 속초시")
         assertThat(featured.regionText).isEqualTo("강원·경북·서울")
+        assertThat(featured.card.spots.map { it.spot.id }).containsExactly(sokcho, gyeongju, gangneung, seoul, busan)
     }
 
     @Test
@@ -105,7 +106,27 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `상세는 발행했고 노출이 시작된 글만 주고 사용자의 찜과 알림 여부, 활성 제휴 링크만 준다`() {
+    fun `목록 카드에는 숨긴 명소를 뺀 연결 명소를 칩 순서대로 담는다`() {
+        val sokcho = spot("속초 엑스포 타워", "강원특별자치도 속초시 엑스포로 72")
+        val hidden = spot("숨긴 명소", "충청북도 단양군", visible = false)
+        val jeongdongjin = spot("정동진", "강원특별자치도 강릉시 강동면")
+        val first = create(story().copy(spots = listOf(spotCommand(hidden), spotCommand(jeongdongjin), spotCommand(sokcho))), publishedAt = Instant.parse("2026-12-15T00:00:00Z"))
+        val second = create(story().copy(spots = listOf(spotCommand(sokcho))), publishedAt = Instant.parse("2026-12-14T00:00:00Z"))
+        val noSpots = create(story(), publishedAt = Instant.parse("2026-12-13T00:00:00Z"))
+
+        val cards = queryService.explore(TODAY).seasonStories.associateBy { it.cardNews.id }
+        val archived = queryService.archive(CardNewsType.SEASON_STORY, TODAY, PageRequest.of(0, 20)).content.associateBy { it.cardNews.id }
+
+        assertThat(cards.getValue(first).spots.map { it.spot.id }).containsExactly(jeongdongjin, sokcho)
+        assertThat(cards.getValue(first).spots.map { it.link.chipOrder }).containsExactly(2, 3)
+        assertThat(cards.getValue(first).spots.first().region).isEqualTo("강원 강릉시")
+        assertThat(cards.getValue(second).spots.map { it.spot.id }).containsExactly(sokcho)
+        assertThat(cards.getValue(noSpots).spots).isEmpty()
+        assertThat(archived.getValue(first).spots.map { it.spot.id }).containsExactly(jeongdongjin, sokcho)
+    }
+
+    @Test
+    fun `상세는 발행했고 노출이 시작된 글만 주고 숨긴 명소까지 순서대로, 사용자의 찜과 알림 여부, 활성 제휴 링크만 준다`() {
         val sokcho = spot("속초 엑스포 타워", "강원특별자치도 속초시 엑스포로 72")
         val hidden = spot("숨긴 명소", "충청북도 단양군", visible = false)
         val jeonju = spot("전주 한옥마을", "전북특별자치도 전주시 완산구")
@@ -118,11 +139,12 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
 
         val detail = queryService.detail(id, USER_ID, TODAY)
 
-        assertThat(detail.spots.map { it.spot.id }).containsExactly(jeonju, sokcho)
-        assertThat(detail.spots.map { it.favorited }).containsExactly(false, true)
-        assertThat(detail.spots.map { it.notifyEnabled }).containsExactly(false, false)
+        assertThat(detail.spots.map { it.spot.id }).containsExactly(jeonju, hidden, sokcho)
+        assertThat(detail.spots.map { it.spot.visible }).containsExactly(true, false, true)
+        assertThat(detail.spots.map { it.favorited }).containsExactly(false, false, true)
+        assertThat(detail.spots.map { it.notifyEnabled }).containsExactly(false, false, false)
         assertThat(detail.spots.map { it.status }).containsOnlyNulls()
-        assertThat(detail.regionText).isEqualTo("전북·강원")
+        assertThat(detail.regionText).isEqualTo("전북·충북·강원")
         assertThat(detail.slides.map { it.imageKey }).containsExactly("slide-1.webp", "slide-2.webp")
         assertThat(detail.partnerLinks.map { it.name }).containsExactly("숙소")
         assertThat(queryService.detail(id, null, TODAY).spots.map { it.favorited }).containsOnly(false)
@@ -250,6 +272,8 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
     )
 
     private fun story() = base(CardNewsType.SEASON_STORY)
+
+    private fun spotCommand(spotId: Long) = SaveCardNewsSpotCommand(spotId, null, null)
 
     private fun base(type: CardNewsType) = SaveCardNewsCommand(
         type = type,

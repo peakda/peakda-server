@@ -6,6 +6,7 @@ import com.peakda.server.domain.cardnews.exception.CardNewsNotFoundException
 import com.peakda.server.domain.cardnews.repository.CardNewsRepository
 import com.peakda.server.domain.collection.entity.CollectionSeason
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -42,14 +43,16 @@ class CardNewsQueryService(
         )
         return CardNewsExploreView(
             featured = featured,
-            seasonStories = seasonStories.map(assembler::card),
-            otherSeasonStories = otherSeasonStories.map(assembler::card),
+            seasonStories = assembler.cardsWithSpots(seasonStories),
+            otherSeasonStories = assembler.cardsWithSpots(otherSeasonStories),
         )
     }
 
     @Transactional(readOnly = true)
-    fun archive(type: CardNewsType?, today: LocalDate, pageable: Pageable): Page<CardNewsCardView> =
-        cardNewsRepository.findExposedOrArchived(CardNewsStatus.PUBLISHED, type, today, pageable).map(assembler::card)
+    fun archive(type: CardNewsType?, today: LocalDate, pageable: Pageable): Page<CardNewsCardView> {
+        val page = cardNewsRepository.findExposedOrArchived(CardNewsStatus.PUBLISHED, type, today, pageable)
+        return PageImpl(assembler.cardsWithSpots(page.content), page.pageable, page.totalElements)
+    }
 
     @Transactional(readOnly = true)
     fun detail(id: Long, userId: Long?, today: LocalDate): CardNewsDetailView {

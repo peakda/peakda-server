@@ -45,7 +45,7 @@ data class CardNewsDetailResponse(
     @field:Schema(description = "연결 명소의 시·도 약칭을 칩 순서대로 이은 문구", example = "강원·충북")
     val regionText: String?,
 
-    @field:Schema(description = "연결 명소. 칩 순서대로, 숨긴 명소는 뺀다")
+    @field:Schema(description = "연결 명소. 칩 순서대로 모두 준다. 숨긴 명소는 visible 이 false 다")
     val spots: List<CardNewsSpotResponse>,
 
     @field:Schema(description = "활성 제휴 링크. 버튼 순서대로")
