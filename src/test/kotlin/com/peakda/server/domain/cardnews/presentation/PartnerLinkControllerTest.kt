@@ -43,7 +43,7 @@ class PartnerLinkControllerTest {
     fun `기기 쿠키가 있으면 그 값으로 기록하고 쿠키를 새로 쓰지 않고 제휴 URL로 이동한다`() {
         `when`(clickService.click(anyLong(), anyString(), anyInstant(), anyDate())).thenReturn(URI("https://partner.example.com/stay?id=1"))
 
-        mvc.perform(get("/go/7").cookie(Cookie("device-id", "device-abc")))
+        mvc.perform(get("/api/card-news/partner-links/7/go").cookie(Cookie("device-id", "device-abc")))
             .andExpect(status().isFound)
             .andExpect(header().string(HttpHeaders.LOCATION, "https://partner.example.com/stay?id=1"))
             .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
@@ -57,7 +57,7 @@ class PartnerLinkControllerTest {
     fun `기기 쿠키가 없으면 새 기기 ID 를 발급한다`() {
         `when`(clickService.click(anyLong(), anyString(), anyInstant(), anyDate())).thenReturn(URI("https://partner.example.com/"))
 
-        mvc.perform(get("/go/7"))
+        mvc.perform(get("/api/card-news/partner-links/7/go"))
             .andExpect(status().isFound)
             .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.startsWith("device-id=")))
     }
@@ -66,7 +66,7 @@ class PartnerLinkControllerTest {
     fun `링크가 없거나 꺼져 있으면 404 이고 쿠키를 쓰지 않는다`() {
         `when`(clickService.click(anyLong(), anyString(), anyInstant(), anyDate())).thenThrow(PartnerLinkNotFoundException())
 
-        mvc.perform(get("/go/7"))
+        mvc.perform(get("/api/card-news/partner-links/7/go"))
             .andExpect(status().isNotFound)
             .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
     }

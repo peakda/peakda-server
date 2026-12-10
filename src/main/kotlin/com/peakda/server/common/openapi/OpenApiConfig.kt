@@ -132,7 +132,7 @@ class OpenApiConfig(
         GroupedOpenApi.builder()
             .group("10-explore")
             .displayName("탐색")
-            .pathsToMatch("/api/explore", "/api/explore/**", "/api/card-news", "/api/card-news/**", "/go/**")
+            .pathsToMatch("/api/explore", "/api/explore/**", "/api/card-news", "/api/card-news/**")
             .build()
 
     @Bean

@@ -94,7 +94,7 @@ data class SaveCardNewsRequest(
 
     @Schema(name = "SaveCardNewsPartnerLinkRequest", description = "카드뉴스 제휴 링크 입력")
     data class PartnerLink(
-        @field:Schema(description = "기존 링크 id. 새 링크면 null. 같은 id 를 보내면 공유한 /go 주소가 유지된다", example = "7")
+        @field:Schema(description = "기존 링크 id. 새 링크면 null. 같은 id 를 보내면 공유한 이동 주소가 유지된다", example = "7")
         val linkId: Long? = null,
 
         @field:NotBlank
@@ -113,7 +113,7 @@ data class SaveCardNewsRequest(
         @field:Schema(description = "이동할 제휴 URL", example = "https://partner.example.com/stay?id=1")
         val url: String,
 
-        @field:Schema(description = "활성 여부. 비활성 링크는 사용자 화면에 나오지 않고 /go 도 404 다", example = "true")
+        @field:Schema(description = "활성 여부. 비활성 링크는 사용자 화면에 나오지 않고 이동 주소도 404 다", example = "true")
         val active: Boolean = true,
     )
 

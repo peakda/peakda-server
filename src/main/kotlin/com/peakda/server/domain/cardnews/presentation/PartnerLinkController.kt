@@ -16,7 +16,7 @@ import java.time.ZoneId
 import java.util.UUID
 
 @RestController
-@RequestMapping("/go")
+@RequestMapping("/api/card-news/partner-links")
 class PartnerLinkController(
     private val partnerLinkClickService: PartnerLinkClickService,
     private val cookieProperties: CookieProperties,

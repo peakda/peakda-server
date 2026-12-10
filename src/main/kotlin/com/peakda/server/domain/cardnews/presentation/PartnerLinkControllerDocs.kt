@@ -23,7 +23,7 @@ interface PartnerLinkControllerDocs {
         responses = [ApiResponse(responseCode = "302", description = "제휴 URL로 이동")],
     )
     @ApiErrorResponses(ErrorCode.INVALID_REQUEST, ErrorCode.PARTNER_LINK_NOT_FOUND)
-    @GetMapping("/{linkId}")
+    @GetMapping("/{linkId}/go")
     fun go(
         @Parameter(description = "제휴 링크 id", example = "7")
         @PathVariable("linkId") linkId: Long,
