@@ -4,6 +4,7 @@ import com.peakda.server.common.persistence.LastModifiedRow
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.seasonal.entity.BloomCategory
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -16,7 +17,7 @@ private const val FESTIVAL_UPSERT_SQL = """
         name, venue, start_date, end_date, starts_on, ends_on, host_organization, organizing_institution,
         supporting_institution, phone_number, homepage_url, road_address, land_lot_address,
         latitude, longitude, reference_date, provider_institution_code, provider_institution_name,
-        theme, bloom_category, created_at, updated_at
+        theme, bloom_category, series_id, created_at, updated_at
     ) VALUES (
         :#{#command.name}, :#{#command.venue}, :#{#command.startDate}, :#{#command.endDate},
         :#{#command.startsOn}, :#{#command.endsOn},
@@ -24,7 +25,8 @@ private const val FESTIVAL_UPSERT_SQL = """
         :#{#command.phoneNumber}, :#{#command.homepageUrl}, :#{#command.roadAddress},
         :#{#command.landLotAddress}, :#{#command.latitude}, :#{#command.longitude},
         :#{#command.referenceDate}, :#{#command.providerInstitutionCode},
-        :#{#command.providerInstitutionName}, :#{#command.theme}, :#{#command.bloomCategory}, now(), now()
+        :#{#command.providerInstitutionName}, :#{#command.theme}, :#{#command.bloomCategory},
+        :#{#command.seriesId}, now(), now()
     )
     ON CONFLICT ON CONSTRAINT uk_festivals_name_venue_start DO UPDATE SET
         end_date = COALESCE(EXCLUDED.end_date, festivals.end_date),
@@ -44,6 +46,7 @@ private const val FESTIVAL_UPSERT_SQL = """
         provider_institution_name = COALESCE(EXCLUDED.provider_institution_name, festivals.provider_institution_name),
         theme = EXCLUDED.theme,
         bloom_category = EXCLUDED.bloom_category,
+        series_id = COALESCE(festivals.series_id, EXCLUDED.series_id),
         updated_at = now()
     WHERE festivals.source = 'PUBLIC_DATA'
       AND (
@@ -63,7 +66,8 @@ private const val FESTIVAL_UPSERT_SQL = """
         festivals.provider_institution_code,
         festivals.provider_institution_name,
         festivals.theme,
-        festivals.bloom_category
+        festivals.bloom_category,
+        festivals.series_id
       ) IS DISTINCT FROM (
         COALESCE(EXCLUDED.end_date, festivals.end_date),
         COALESCE(EXCLUDED.starts_on, festivals.starts_on),
@@ -81,14 +85,15 @@ private const val FESTIVAL_UPSERT_SQL = """
         COALESCE(EXCLUDED.provider_institution_code, festivals.provider_institution_code),
         COALESCE(EXCLUDED.provider_institution_name, festivals.provider_institution_name),
         EXCLUDED.theme,
-        EXCLUDED.bloom_category
+        EXCLUDED.bloom_category,
+        COALESCE(festivals.series_id, EXCLUDED.series_id)
       )
 """
 
 interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     fun findByNameAndVenueAndStartDate(name: String, venue: String, startDate: String): Festival?
 
-    fun findTop500ByKindAndIdGreaterThanOrderByIdAsc(kind: FestivalKind, id: Long): List<Festival>
+    fun findTop500ByIdGreaterThanOrderByIdAsc(id: Long): List<Festival>
 
 
     /** 모든 종류 축제의 id·수정 시각을 id 오름차순으로 (sitemap). */
@@ -118,6 +123,42 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         @Param("bloomCategory") bloomCategory: BloomCategory?,
         pageable: Pageable,
     ): List<Festival>
+
+    @Query(
+        value = """
+            SELECT DISTINCT CAST(EXTRACT(YEAR FROM COALESCE(ends_on, starts_on)) AS INTEGER) AS ended_year
+            FROM festivals
+            WHERE theme IS NOT NULL AND is_date_confirmed AND starts_on IS NOT NULL
+              AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
+            ORDER BY ended_year DESC
+        """,
+        nativeQuery = true,
+    )
+    fun findExploreEndedYears(@Param("from") from: LocalDate, @Param("to") to: LocalDate): List<Int>
+
+    @Query(
+        value = """
+            SELECT DISTINCT CAST(EXTRACT(MONTH FROM COALESCE(ends_on, starts_on)) AS INTEGER) AS ended_month
+            FROM festivals
+            WHERE theme IS NOT NULL AND is_date_confirmed AND starts_on IS NOT NULL
+              AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
+            ORDER BY ended_month DESC
+        """,
+        nativeQuery = true,
+    )
+    fun findExploreEndedMonths(@Param("from") from: LocalDate, @Param("to") to: LocalDate): List<Int>
+
+    @Query(
+        """
+            SELECT f FROM Festival f
+            WHERE f.theme IS NOT NULL
+              AND f.isDateConfirmed = true
+              AND f.startsOn IS NOT NULL
+              AND COALESCE(f.endsOn, f.startsOn) BETWEEN :from AND :to
+            ORDER BY COALESCE(f.endsOn, f.startsOn) DESC, f.id DESC
+        """,
+    )
+    fun findExploreEnded(@Param("from") from: LocalDate, @Param("to") to: LocalDate, pageable: Pageable): Page<Festival>
 
     /**
      * 좌표 범위(bbox) 안에서 [from]~[to] 기간과 하루라도 겹치는 모든 종류의 축제. 종료일이 없으면 시작일을 종료일로 본다.
@@ -208,4 +249,5 @@ data class FestivalUpsertCommand(
     val providerInstitutionName: String?,
     val theme: String?,
     val bloomCategory: String?,
+    val seriesId: Long? = null,
 )

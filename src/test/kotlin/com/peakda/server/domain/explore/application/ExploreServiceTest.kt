@@ -30,6 +30,7 @@ import com.peakda.server.domain.spot.repository.SpotRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
@@ -648,6 +649,87 @@ class ExploreServiceTest {
         )
         ReflectionTestUtils.setField(festival, "id", id)
         return festival
+    }
+
+    @Test
+    fun `지난 축제는 연도와 달을 빼면 최근 1년 안에서 가장 최근 연도와 달을 고른다`() {
+        val windowFrom = TODAY.minusYears(1)
+        val windowTo = TODAY.minusDays(1)
+        val pageRequest = PageRequest(page = 0, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(windowFrom, windowTo)).thenReturn(listOf(2026, 2025))
+        `when`(festivalRepository.findExploreEndedMonths(LocalDate.of(2026, 1, 1), windowTo)).thenReturn(listOf(3, 1))
+        `when`(
+            festivalRepository.findExploreEnded(LocalDate.of(2026, 3, 1), windowTo, pageRequest.toPageable()),
+        ).thenReturn(
+            PageImpl(
+                listOf(festival(951L, "제5회 광양 매화 축제", LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 20)).apply { seriesId = 31L }),
+                pageRequest.toPageable(),
+                1,
+            ),
+        )
+
+        val past = service.pastFestivals(year = null, month = null, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(past.years).containsExactly(2026, 2025)
+        assertThat(past.months).containsExactly(3, 1)
+        assertThat(past.year).isEqualTo(2026)
+        assertThat(past.month).isEqualTo(3)
+        assertThat(past.items.totalElements).isEqualTo(1)
+        val item = past.items.content.single()
+        assertThat(item.festivalId).isEqualTo(951L)
+        assertThat(item.phase).isEqualTo(FestivalPhase.ENDED)
+        assertThat(item.festivalSeriesId).isEqualTo(31L)
+        assertThat(item.displayName).isEqualTo("매화")
+    }
+
+    @Test
+    fun `지난 축제의 연도와 달을 고르면 1년 범위로 잘라서 조회한다`() {
+        val pageRequest = PageRequest(page = 1, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(TODAY.minusYears(1), TODAY.minusDays(1))).thenReturn(listOf(2026, 2025))
+        `when`(festivalRepository.findExploreEndedMonths(TODAY.minusYears(1), LocalDate.of(2025, 12, 31))).thenReturn(listOf(12, 4))
+        `when`(
+            festivalRepository.findExploreEnded(TODAY.minusYears(1), LocalDate.of(2025, 4, 30), pageRequest.toPageable()),
+        ).thenReturn(PageImpl(emptyList(), pageRequest.toPageable(), 0))
+
+        val past = service.pastFestivals(year = 2025, month = 4, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(past.months).containsExactly(12, 4)
+        assertThat(past.year).isEqualTo(2025)
+        assertThat(past.month).isEqualTo(4)
+        verify(festivalRepository).findExploreEnded(TODAY.minusYears(1), LocalDate.of(2025, 4, 30), pageRequest.toPageable())
+    }
+
+    @Test
+    fun `지난 축제에서 달만 고르면 1년 안의 가장 최근 그 달을 조회한다`() {
+        val pageRequest = PageRequest(page = 0, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(TODAY.minusYears(1), TODAY.minusDays(1))).thenReturn(listOf(2026, 2025))
+        `when`(festivalRepository.findExploreEndedMonths(TODAY.minusYears(1), LocalDate.of(2025, 12, 31))).thenReturn(listOf(11))
+        `when`(
+            festivalRepository.findExploreEnded(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 11, 30), pageRequest.toPageable()),
+        ).thenReturn(PageImpl(emptyList(), pageRequest.toPageable(), 0))
+
+        val past = service.pastFestivals(year = null, month = 11, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(past.year).isEqualTo(2025)
+        assertThat(past.month).isEqualTo(11)
+        verify(festivalRepository).findExploreEnded(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 11, 30), pageRequest.toPageable())
+    }
+
+    @Test
+    fun `1년 범위 밖의 달이나 끝난 축제가 없으면 빈 목록을 준다`() {
+        val pageRequest = PageRequest(page = 0, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(TODAY.minusYears(1), TODAY.minusDays(1))).thenReturn(emptyList())
+
+        val none = service.pastFestivals(year = null, month = null, pageRequest = pageRequest, today = TODAY)
+        val outOfWindow = service.pastFestivals(year = 2024, month = 5, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(none.years).isEmpty()
+        assertThat(none.year).isNull()
+        assertThat(none.month).isNull()
+        assertThat(none.items.content).isEmpty()
+        assertThat(outOfWindow.months).isEmpty()
+        assertThat(outOfWindow.items.content).isEmpty()
+        assertThat(mockingDetails(festivalRepository).invocations.map { it.method.name }).doesNotContain("findExploreEnded")
     }
 
     private fun curationCard(): CurationCardResponse = CurationCardResponse(

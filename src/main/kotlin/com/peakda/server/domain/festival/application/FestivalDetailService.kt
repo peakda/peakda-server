@@ -63,6 +63,8 @@ class FestivalDetailService(
                 ChronoUnit.DAYS.between(startsOn, effectiveEndsOn).toInt() + 1
             },
             phase = phase,
+            isDateConfirmed = festival.isDateConfirmed,
+            festivalSeriesId = festival.seriesId,
             dDay = if (phase == FestivalPhase.UPCOMING) {
                 ChronoUnit.DAYS.between(today, requireNotNull(startsOn))
             } else {

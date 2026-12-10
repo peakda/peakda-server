@@ -104,6 +104,7 @@ class SecurityConfig(
                         "/api/explore",
                         "/api/explore/spots",
                         "/api/explore/festivals",
+                        "/api/explore/festivals/past",
                         "/api/search/spots",
                         "/api/search/trending",
                         "/api/seasonal/blooms",
