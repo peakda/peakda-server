@@ -65,6 +65,11 @@ enum class ErrorCode(
 
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
     CURATION_NOT_FOUND(HttpStatus.NOT_FOUND, "큐레이션을 찾을 수 없습니다."),
+    CARD_NEWS_NOT_FOUND(HttpStatus.NOT_FOUND, "카드뉴스를 찾을 수 없습니다."),
+    CARD_NEWS_INVALID_PERIOD(HttpStatus.BAD_REQUEST, "노출 종료일은 시작일보다 빠를 수 없습니다."),
+    CARD_NEWS_SPOT_REQUIRED(HttpStatus.BAD_REQUEST, "명소 추천은 연결 명소가 1개 이상 있어야 발행할 수 있습니다."),
+    CARD_NEWS_SPOT_INVALID(HttpStatus.BAD_REQUEST, "연결 명소가 없거나 같은 명소가 두 번 들어 있습니다."),
+    PARTNER_LINK_NOT_FOUND(HttpStatus.NOT_FOUND, "제휴 링크를 찾을 수 없습니다."),
     FESTIVAL_NOT_FOUND(HttpStatus.NOT_FOUND, "축제를 찾을 수 없습니다."),
     FESTIVAL_NOT_EDITABLE(HttpStatus.CONFLICT, "공공데이터에서 가져온 축제는 수정·삭제할 수 없습니다."),
     FESTIVAL_DUPLICATED(HttpStatus.CONFLICT, "같은 이름·장소·시작일의 축제가 이미 있습니다."),

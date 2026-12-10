@@ -1,0 +1,83 @@
+package com.peakda.server.domain.cardnews.application
+
+import com.peakda.server.common.address.Province
+import com.peakda.server.common.storage.ObjectKeyUrlResolver
+import com.peakda.server.domain.cardnews.entity.CardNews
+import com.peakda.server.domain.cardnews.repository.CardNewsPartnerLinkRepository
+import com.peakda.server.domain.cardnews.repository.CardNewsSlideRepository
+import com.peakda.server.domain.cardnews.repository.CardNewsSpotRepository
+import com.peakda.server.domain.spot.application.SpotPreviewService
+import com.peakda.server.domain.spot.repository.SpotFavoriteRepository
+import com.peakda.server.domain.spot.repository.SpotRepository
+import org.springframework.stereotype.Component
+
+@Component
+class CardNewsViewAssembler(
+    private val slideRepository: CardNewsSlideRepository,
+    private val cardNewsSpotRepository: CardNewsSpotRepository,
+    private val partnerLinkRepository: CardNewsPartnerLinkRepository,
+    private val spotRepository: SpotRepository,
+    private val spotFavoriteRepository: SpotFavoriteRepository,
+    private val spotPreviewService: SpotPreviewService,
+    private val objectKeyUrlResolver: ObjectKeyUrlResolver,
+) {
+    fun card(cardNews: CardNews): CardNewsCardView =
+        CardNewsCardView(cardNews, objectKeyUrlResolver.resolve(cardNews.coverImageKey))
+
+    fun featured(cardNews: CardNews, maxSpots: Int): CardNewsFeaturedView? {
+        val spots = spots(cardNews, userId = null, includeHidden = false, withStatus = false)
+            .take(maxSpots)
+        if (spots.isEmpty()) return null
+        return CardNewsFeaturedView(card(cardNews), regionText(spots), spots)
+    }
+
+    fun detail(cardNews: CardNews, userId: Long?, forAdmin: Boolean): CardNewsDetailView {
+        val cardNewsId = requireNotNull(cardNews.id)
+        val spots = spots(cardNews, userId, includeHidden = forAdmin, withStatus = !forAdmin)
+        return CardNewsDetailView(
+            card = card(cardNews),
+            slides = slideRepository.findByCardNewsIdOrderBySortOrderAsc(cardNewsId)
+                .map { CardNewsSlideView(it.sortOrder, it.imageKey, objectKeyUrlResolver.resolve(it.imageKey)) },
+            regionText = regionText(spots.filter { it.spot.visible }),
+            spots = spots,
+            partnerLinks = partnerLinkRepository.findByCardNewsIdOrderBySortOrderAsc(cardNewsId)
+                .filter { forAdmin || it.active },
+        )
+    }
+
+    private fun spots(
+        cardNews: CardNews,
+        userId: Long?,
+        includeHidden: Boolean,
+        withStatus: Boolean,
+    ): List<CardNewsSpotView> {
+        val links = cardNewsSpotRepository.findByCardNewsIdOrderByChipOrderAsc(requireNotNull(cardNews.id))
+        if (links.isEmpty()) return emptyList()
+        val spotsById = spotRepository.findAllById(links.map { it.spotId }.distinct())
+            .filter { includeHidden || it.visible }
+            .associateBy { requireNotNull(it.id) }
+        if (spotsById.isEmpty()) return emptyList()
+        val statuses = if (withStatus) spotPreviewService.representativeStatuses(spotsById.values) else emptyMap()
+        val favorites = userId?.let {
+            spotFavoriteRepository.findByUserIdAndSpotIdIn(it, spotsById.keys.toList()).associateBy { favorite -> favorite.spotId }
+        }.orEmpty()
+        return links.mapNotNull { link ->
+            val spot = spotsById[link.spotId] ?: return@mapNotNull null
+            val favorite = favorites[link.spotId]
+            CardNewsSpotView(
+                link = link,
+                spot = spot,
+                region = Province.shortRegion(spot.address),
+                status = statuses[link.spotId],
+                favorited = favorite != null,
+                notifyEnabled = favorite?.notifyEnabled ?: false,
+            )
+        }
+    }
+
+    private fun regionText(spots: List<CardNewsSpotView>): String? =
+        spots.mapNotNull { Province.ofAddress(it.spot.address)?.shortName }
+            .distinct()
+            .joinToString("·")
+            .ifEmpty { null }
+}
