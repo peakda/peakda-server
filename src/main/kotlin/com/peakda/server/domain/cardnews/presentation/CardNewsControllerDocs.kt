@@ -40,6 +40,7 @@ interface CardNewsControllerDocs {
     @Operation(
         summary = "카드뉴스 상세",
         description = "발행했고 노출 시작일이 지난 카드뉴스의 슬라이드, 캡션, 연결 명소, 활성 제휴 링크를 조회한다. " +
+            "연결 명소는 숨긴 명소까지 칩 순서대로 주고 visible 로 구분한다. " +
             "연결 명소의 개화 상태와 찜, 알림 여부는 명소 목록과 같은 값이다. 비로그인은 찜, 알림이 false 다.",
     )
     @ApiErrorResponses(ErrorCode.INVALID_REQUEST, ErrorCode.CARD_NEWS_NOT_FOUND)

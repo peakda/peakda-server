@@ -24,28 +24,14 @@ data class CardNewsExploreResponse(
         val regionText: String?,
 
         @field:Schema(description = "장소 칩. 칩 순서대로 최대 4개, 숨긴 명소는 뺀다")
-        val spots: List<Chip>,
+        val spots: List<CardNewsChipResponse>,
     ) {
-        @Schema(name = "CardNewsChipResponse", description = "장소 칩. 찜, 개화 상태는 상세에서 준다")
-        data class Chip(
-            @field:Schema(description = "칩 순서(1부터)", example = "1")
-            val chipOrder: Int,
-
-            @field:Schema(description = "명소 id", example = "100")
-            val spotId: Long,
-
-            @field:Schema(description = "명소 이름", example = "속초 엑스포 타워")
-            val name: String,
-
-            @field:Schema(description = "시·도 약칭과 시군구. 알 수 없으면 null", example = "강원 속초시")
-            val region: String?,
-        )
 
         companion object {
             fun from(view: CardNewsFeaturedView) = Featured(
                 card = CardNewsCardResponse.from(view.card),
                 regionText = view.regionText,
-                spots = view.spots.map { Chip(it.link.chipOrder, it.link.spotId, it.spot.name, it.region) },
+                spots = view.spots.map(CardNewsChipResponse::from),
             )
         }
     }

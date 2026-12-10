@@ -25,6 +25,9 @@ data class CardNewsCardResponse(
 
     @field:Schema(description = "발행 시각")
     val publishedAt: Instant?,
+
+    @field:Schema(description = "연결 명소 칩. 칩 순서대로, 숨긴 명소는 뺀다. 카드의 장소 줄은 첫 칩으로 그린다")
+    val spots: List<CardNewsChipResponse>,
 ) {
     companion object {
         fun from(view: CardNewsCardView) = CardNewsCardResponse(
@@ -34,6 +37,7 @@ data class CardNewsCardResponse(
             coverImageUrl = view.coverImageUrl,
             season = view.cardNews.season,
             publishedAt = view.cardNews.publishedAt,
+            spots = view.spots.map(CardNewsChipResponse::from),
         )
     }
 }
