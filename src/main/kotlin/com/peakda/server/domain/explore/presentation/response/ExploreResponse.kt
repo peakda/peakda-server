@@ -1,5 +1,6 @@
 package com.peakda.server.domain.explore.presentation.response
 
+import com.peakda.server.domain.cardnews.presentation.response.CardNewsExploreResponse
 import com.peakda.server.domain.curation.presentation.response.CurationCardResponse
 import com.peakda.server.domain.festival.application.FestivalPhase
 import com.peakda.server.domain.festival.entity.FestivalTheme
@@ -30,6 +31,9 @@ data class ExploreResponse(
 
     @field:Schema(description = "발행된 에디터 큐레이션을 최신 주차순으로 정렬한 카드", example = "[]")
     val curations: List<CurationCardResponse>,
+
+    @field:Schema(description = "카드뉴스(이번 주 가볼 곳, 이번 주 계절 이야기, 알고 가면 다른 계절)")
+    val cardNews: CardNewsExploreResponse = CardNewsExploreResponse(null, emptyList(), emptyList()),
 ) {
     @Schema(description = "탐색 큐레이션 명소 카드")
     data class ExploreSpotItem(

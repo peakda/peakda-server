@@ -1,0 +1,53 @@
+package com.peakda.server.domain.cardnews.presentation
+
+import com.peakda.server.common.exception.ErrorCode
+import com.peakda.server.common.openapi.ApiErrorResponses
+import com.peakda.server.common.page.PageRequest
+import com.peakda.server.common.page.PageResponse
+import com.peakda.server.common.response.ApiResponse
+import com.peakda.server.common.security.principal.PrincipalDetails
+import com.peakda.server.domain.cardnews.entity.CardNewsType
+import com.peakda.server.domain.cardnews.presentation.response.CardNewsCardResponse
+import com.peakda.server.domain.cardnews.presentation.response.CardNewsDetailResponse
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
+import org.springdoc.core.annotations.ParameterObject
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestParam
+
+@Tag(name = "Card News", description = "탐색 카드뉴스 API")
+interface CardNewsControllerDocs {
+
+    @Operation(
+        summary = "카드뉴스 모음",
+        description = "발행한 카드뉴스 가운데 노출 기간 안의 글과, 기간이 지났지만 모음에 남긴 글을 최근 발행 순으로 조회한다. " +
+            "노출 시작 전인 글은 나오지 않는다. 계절 이야기 모음(SCR-022d)은 type=SEASON_STORY 로 부른다.",
+    )
+    @ApiErrorResponses(ErrorCode.INVALID_REQUEST)
+    @GetMapping
+    fun list(
+        @Parameter(description = "유형. 생략하면 전체", example = "SEASON_STORY")
+        @RequestParam(name = "type", required = false) type: CardNewsType?,
+        @ParameterObject @Valid @ModelAttribute pageRequest: PageRequest,
+    ): ResponseEntity<ApiResponse<PageResponse<CardNewsCardResponse>>>
+
+    @Operation(
+        summary = "카드뉴스 상세",
+        description = "발행했고 노출 시작일이 지난 카드뉴스의 슬라이드, 캡션, 연결 명소, 활성 제휴 링크를 조회한다. " +
+            "연결 명소의 개화 상태와 찜, 알림 여부는 명소 목록과 같은 값이다. 비로그인은 찜, 알림이 false 다.",
+    )
+    @ApiErrorResponses(ErrorCode.INVALID_REQUEST, ErrorCode.CARD_NEWS_NOT_FOUND)
+    @GetMapping("/{id}")
+    fun detail(
+        @Parameter(hidden = true)
+        @AuthenticationPrincipal principal: PrincipalDetails?,
+        @Parameter(description = "카드뉴스 id", example = "12")
+        @PathVariable("id") id: Long,
+    ): ResponseEntity<ApiResponse<CardNewsDetailResponse>>
+}
