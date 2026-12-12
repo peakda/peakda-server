@@ -57,7 +57,7 @@ class OAuth2AuthenticationSuccessHandler(
             }
 
             if (adminLoginRedirect.isAdmin(clientKind)) {
-                adminLoginRedirect.sendError(response, clientKind, AdminLoginRedirect.SIGNUP_REQUIRED)
+                adminLoginRedirect.sendError(response, AdminLoginRedirect.SIGNUP_REQUIRED)
                 return
             }
 
@@ -116,9 +116,9 @@ class OAuth2AuthenticationSuccessHandler(
         response.addHeader("Set-Cookie", refreshTokenCookie.toString())
         response.addHeader("Set-Cookie", signupTokenCookie.toString())
 
-        // 백오피스는 웹과 같은 쿠키로 인증하므로 발급은 같고, 돌아갈 곳만 다르다.
+        // 관리자 화면은 웹과 같은 쿠키로 인증하므로 발급은 같고, 돌아갈 곳만 다르다.
         if (adminLoginRedirect.isAdmin(clientKind)) {
-            adminLoginRedirect.sendHome(response, clientKind)
+            adminLoginRedirect.sendHome(response)
             return
         }
         response.sendRedirect(redirectUri)

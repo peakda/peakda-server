@@ -40,19 +40,13 @@ class OAuth2AuthenticationHandlerAdminTest {
     private val cookieProperties = CookieProperties(domain = null, secure = true, sameSite = "Lax")
     private val tokenIssueService = mock(TokenIssueService::class.java)
     private val exceptionResolver = mock(HandlerExceptionResolver::class.java)
-    private val failureHandler = failureHandler(AdminLoginProperties())
-    private val successHandler = successHandler(AdminLoginProperties(), failureHandler)
-
-    private fun failureHandler(adminLoginProperties: AdminLoginProperties) = OAuth2AuthenticationFailureHandler(
+    private val adminLoginProperties = AdminLoginProperties(webBaseUrl = ADMIN_SPA_URL)
+    private val failureHandler = OAuth2AuthenticationFailureHandler(
         exceptionResolver,
         AppLoginProperties(),
         AdminLoginRedirect(adminLoginProperties),
     )
-
-    private fun successHandler(
-        adminLoginProperties: AdminLoginProperties,
-        failureHandler: OAuth2AuthenticationFailureHandler,
-    ) = OAuth2AuthenticationSuccessHandler(
+    private val successHandler = OAuth2AuthenticationSuccessHandler(
         cookieProperties = cookieProperties,
         jwtProperties = JwtProperties(
             secret = "test-secret",
@@ -68,14 +62,14 @@ class OAuth2AuthenticationHandlerAdminTest {
     ).also { ReflectionTestUtils.setField(it, "redirectUri", WEB_REDIRECT_URI) }
 
     @Test
-    fun `백오피스 로그인에 성공하면 웹과 같은 쿠키를 받고 백오피스 첫 화면으로 돌아간다`() {
+    fun `관리자 화면 로그인에 성공하면 웹과 같은 쿠키를 받고 관리자 화면으로 돌아간다`() {
         val user = user()
         `when`(tokenIssueService.issue(sameUser(user), anyDevice())).thenReturn(TOKENS)
         val response = MockHttpServletResponse()
 
-        successHandler.onAuthenticationSuccess(callback(ADMIN_STATE), response, authentication(PrincipalDetails(user)))
+        successHandler.onAuthenticationSuccess(callback(ADMIN_WEB_STATE), response, authentication(PrincipalDetails(user)))
 
-        assertThat(response.redirectedUrl).isEqualTo("/admin/index.html")
+        assertThat(response.redirectedUrl).isEqualTo(ADMIN_SPA_URL)
         assertThat(response.getHeaders(HttpHeaders.SET_COOKIE))
             .anyMatch { it.startsWith("access-token=access") }
             .anyMatch { it.startsWith("refresh-token=refresh") }
@@ -93,38 +87,49 @@ class OAuth2AuthenticationHandlerAdminTest {
     }
 
     @Test
-    fun `가입되지 않은 계정은 가입 쿠키 없이 백오피스로 돌아가 사유를 받는다`() {
+    fun `없어진 서버 백오피스 표식으로 돌아온 로그인은 사용자용 웹으로 처리한다`() {
+        val user = user()
+        `when`(tokenIssueService.issue(sameUser(user), anyDevice())).thenReturn(TOKENS)
+        val response = MockHttpServletResponse()
+
+        successHandler.onAuthenticationSuccess(callback(LEGACY_ADMIN_STATE), response, authentication(PrincipalDetails(user)))
+
+        assertThat(response.redirectedUrl).isEqualTo(WEB_REDIRECT_URI)
+    }
+
+    @Test
+    fun `가입되지 않은 계정은 가입 쿠키 없이 관리자 화면으로 돌아가 사유를 받는다`() {
         val response = MockHttpServletResponse()
 
         successHandler.onAuthenticationSuccess(
-            callback(ADMIN_STATE),
+            callback(ADMIN_WEB_STATE),
             response,
             authentication(OAuth2SignupPrincipal(signupSession())),
         )
 
-        assertThat(response.redirectedUrl).isEqualTo("/admin/index.html?error=SIGNUP_REQUIRED")
+        assertThat(response.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=SIGNUP_REQUIRED")
         assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).noneMatch { it.startsWith("signup-token=") }
     }
 
     @Test
-    fun `이용할 수 없는 계정은 토큰 없이 백오피스로 돌아가 사유를 받는다`() {
+    fun `이용할 수 없는 계정은 토큰 없이 관리자 화면으로 돌아가 사유를 받는다`() {
         val user = user().apply { status = UserStatus.SUSPENDED }
         val response = MockHttpServletResponse()
 
-        successHandler.onAuthenticationSuccess(callback(ADMIN_STATE), response, authentication(PrincipalDetails(user)))
+        successHandler.onAuthenticationSuccess(callback(ADMIN_WEB_STATE), response, authentication(PrincipalDetails(user)))
 
-        assertThat(response.redirectedUrl).isEqualTo("/admin/index.html?error=USER_DISABLED")
+        assertThat(response.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=USER_DISABLED")
         verifyNoInteractions(tokenIssueService)
     }
 
     @Test
-    fun `백오피스 로그인 실패는 JSON 에러 대신 백오피스로 돌아간다`() {
-        val request = callback(ADMIN_STATE)
+    fun `관리자 화면 로그인 실패는 JSON 에러 대신 관리자 화면으로 돌아간다`() {
+        val request = callback(ADMIN_WEB_STATE)
         val response = MockHttpServletResponse()
 
         failureHandler.onAuthenticationFailure(request, response, BadCredentialsException("denied"))
 
-        assertThat(response.redirectedUrl).isEqualTo("/admin/index.html?error=LOGIN_FAILED")
+        assertThat(response.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=LOGIN_FAILED")
         verify(exceptionResolver, never()).resolveException(eq(request), eq(response), eq(null), anyException())
     }
 
@@ -141,79 +146,17 @@ class OAuth2AuthenticationHandlerAdminTest {
     }
 
     @Test
-    fun `분리한 관리자 화면 주소를 설정하면 로그인 성공과 실패가 그 주소로 돌아간다`() {
-        val properties = AdminLoginProperties(baseUrl = ADMIN_SPA_URL)
-        val adminFailureHandler = failureHandler(properties)
-        val adminSuccessHandler = successHandler(properties, adminFailureHandler)
-        val user = user()
-        `when`(tokenIssueService.issue(sameUser(user), anyDevice())).thenReturn(TOKENS)
-
-        val success = MockHttpServletResponse()
-        adminSuccessHandler.onAuthenticationSuccess(callback(ADMIN_STATE), success, authentication(PrincipalDetails(user)))
-        val signupRequired = MockHttpServletResponse()
-        adminSuccessHandler.onAuthenticationSuccess(
-            callback(ADMIN_STATE),
-            signupRequired,
-            authentication(OAuth2SignupPrincipal(signupSession())),
-        )
-        val failure = MockHttpServletResponse()
-        adminFailureHandler.onAuthenticationFailure(callback(ADMIN_STATE), failure, BadCredentialsException("denied"))
-
-        assertThat(success.redirectedUrl).isEqualTo(ADMIN_SPA_URL)
-        assertThat(signupRequired.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=SIGNUP_REQUIRED")
-        assertThat(failure.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=LOGIN_FAILED")
-    }
-
-    @Test
-    fun `분리한 관리자 화면에서 시작한 로그인은 그 화면으로, 서버 백오피스에서 시작한 로그인은 기존 화면으로 돌아간다`() {
-        val properties = AdminLoginProperties(webBaseUrl = ADMIN_SPA_URL)
-        val adminFailureHandler = failureHandler(properties)
-        val adminSuccessHandler = successHandler(properties, adminFailureHandler)
-        val user = user()
-        `when`(tokenIssueService.issue(sameUser(user), anyDevice())).thenReturn(TOKENS)
-
-        val web = MockHttpServletResponse()
-        adminSuccessHandler.onAuthenticationSuccess(callback(ADMIN_WEB_STATE), web, authentication(PrincipalDetails(user)))
-        val legacy = MockHttpServletResponse()
-        adminSuccessHandler.onAuthenticationSuccess(callback(ADMIN_STATE), legacy, authentication(PrincipalDetails(user)))
-        val signupRequired = MockHttpServletResponse()
-        adminSuccessHandler.onAuthenticationSuccess(
-            callback(ADMIN_WEB_STATE),
-            signupRequired,
-            authentication(OAuth2SignupPrincipal(signupSession())),
-        )
-        val failure = MockHttpServletResponse()
-        adminFailureHandler.onAuthenticationFailure(callback(ADMIN_WEB_STATE), failure, BadCredentialsException("denied"))
-
-        assertThat(web.redirectedUrl).isEqualTo(ADMIN_SPA_URL)
-        assertThat(legacy.redirectedUrl).isEqualTo("/admin/index.html")
-        assertThat(signupRequired.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=SIGNUP_REQUIRED")
-        assertThat(failure.redirectedUrl).isEqualTo("$ADMIN_SPA_URL?error=LOGIN_FAILED")
-    }
-
-    @Test
-    fun `분리한 관리자 화면 주소가 비어 있으면 기존 백오피스로 돌아간다`() {
-        val properties = AdminLoginProperties(webBaseUrl = "")
-        val response = MockHttpServletResponse()
-
-        failureHandler(properties).onAuthenticationFailure(callback(ADMIN_WEB_STATE), response, BadCredentialsException("denied"))
-
-        assertThat(response.redirectedUrl).isEqualTo("/admin/index.html?error=LOGIN_FAILED")
-    }
-
-    @Test
     fun `관리자 화면 주소는 같은 서버 경로나 http(s) 절대 주소만 받는다`() {
-        assertThatThrownBy { AdminLoginProperties(baseUrl = "//evil.example.com/") }
-            .isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { AdminLoginProperties(baseUrl = "/\\evil.example.com/") }
-            .isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { AdminLoginProperties(baseUrl = "") }
-            .isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { AdminLoginProperties(baseUrl = "javascript:alert(1)") }
-            .isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { AdminLoginProperties(baseUrl = "admin.peakda.com") }
-            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(AdminLoginProperties(webBaseUrl = "/admin/").webBaseUrl).isEqualTo("/admin/")
         assertThatThrownBy { AdminLoginProperties(webBaseUrl = "//evil.example.com/") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(webBaseUrl = "/\\evil.example.com/") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(webBaseUrl = "") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(webBaseUrl = "javascript:alert(1)") }
+            .isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AdminLoginProperties(webBaseUrl = "admin.peakda.com") }
             .isInstanceOf(IllegalArgumentException::class.java)
     }
 
@@ -249,7 +192,7 @@ class OAuth2AuthenticationHandlerAdminTest {
         private const val WEB_REDIRECT_URI = "https://www.peakda.com/auth/callback"
         private const val ADMIN_SPA_URL = "https://admin.peakda.com/"
         private const val WEB_STATE = "random-state"
-        private const val ADMIN_STATE = "random-state.admin"
+        private const val LEGACY_ADMIN_STATE = "random-state.admin"
         private const val ADMIN_WEB_STATE = "random-state.admin-web"
         private val TOKENS = TokenResponse(
             tokenType = "Bearer",
