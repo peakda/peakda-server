@@ -7,9 +7,13 @@ import com.peakda.server.domain.cardnews.entity.CardNewsSpot
 import com.peakda.server.domain.cardnews.repository.CardNewsPartnerLinkRepository
 import com.peakda.server.domain.cardnews.repository.CardNewsSlideRepository
 import com.peakda.server.domain.cardnews.repository.CardNewsSpotRepository
+import com.peakda.server.domain.seasonal.entity.BloomStatus
 import com.peakda.server.domain.spot.application.SpotPreviewService
+import com.peakda.server.domain.spot.application.SpotThumbnailResolver
 import com.peakda.server.domain.spot.entity.Spot
+import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.repository.SpotFavoriteRepository
+import com.peakda.server.domain.spot.repository.SpotRecordRepository
 import com.peakda.server.domain.spot.repository.SpotRepository
 import org.springframework.stereotype.Component
 
@@ -21,6 +25,8 @@ class CardNewsViewAssembler(
     private val spotRepository: SpotRepository,
     private val spotFavoriteRepository: SpotFavoriteRepository,
     private val spotPreviewService: SpotPreviewService,
+    private val spotThumbnailResolver: SpotThumbnailResolver,
+    private val spotRecordRepository: SpotRecordRepository,
     private val objectKeyUrlResolver: ObjectKeyUrlResolver,
 ) {
     fun card(cardNews: CardNews): CardNewsCardView =
@@ -41,7 +47,7 @@ class CardNewsViewAssembler(
     }
 
     fun featured(cardNews: CardNews, maxSpots: Int): CardNewsFeaturedView? {
-        val spots = spots(cardNews, userId = null, includeHidden = false, withStatus = false)
+        val spots = spots(cardNews, userId = null, includeHidden = false, forUser = false)
         if (spots.isEmpty()) return null
         val chips = spots.take(maxSpots)
         return CardNewsFeaturedView(card(cardNews).copy(spots = spots), regionText(chips), chips)
@@ -49,7 +55,7 @@ class CardNewsViewAssembler(
 
     fun detail(cardNews: CardNews, userId: Long?, forAdmin: Boolean): CardNewsDetailView {
         val cardNewsId = requireNotNull(cardNews.id)
-        val spots = spots(cardNews, userId, includeHidden = true, withStatus = !forAdmin)
+        val spots = spots(cardNews, userId, includeHidden = true, forUser = !forAdmin)
         return CardNewsDetailView(
             card = card(cardNews),
             slides = slideRepository.findByCardNewsIdOrderBySortOrderAsc(cardNewsId)
@@ -61,19 +67,17 @@ class CardNewsViewAssembler(
         )
     }
 
-    private fun spots(
-        cardNews: CardNews,
+    fun userSpots(
+        links: List<CardNewsSpot>,
+        spotsById: Map<Long, Spot>,
+        statuses: Map<Long, BloomStatus>,
         userId: Long?,
-        includeHidden: Boolean,
-        withStatus: Boolean,
     ): List<CardNewsSpotView> {
-        val links = cardNewsSpotRepository.findByCardNewsIdOrderByChipOrderAsc(requireNotNull(cardNews.id))
-        if (links.isEmpty()) return emptyList()
-        val spotsById = spotRepository.findAllById(links.map { it.spotId }.distinct())
-            .filter { includeHidden || it.visible }
-            .associateBy { requireNotNull(it.id) }
         if (spotsById.isEmpty()) return emptyList()
-        val statuses = if (withStatus) spotPreviewService.representativeStatuses(spotsById.values) else emptyMap()
+        val thumbnails = spotThumbnailResolver.resolve(spotsById.values)
+        val latestRecordDates = spotRecordRepository
+            .findLatestRecordDates(spotsById.keys, SpotRecordStatus.PUBLISHED.name)
+            .associate { it.spotId to it.latestRecordDate }
         val favorites = userId?.let {
             spotFavoriteRepository.findByUserIdAndSpotIdIn(it, spotsById.keys.toList()).associateBy { favorite -> favorite.spotId }
         }.orEmpty()
@@ -84,8 +88,25 @@ class CardNewsViewAssembler(
                 status = statuses[link.spotId],
                 favorited = favorite != null,
                 notifyEnabled = favorite?.notifyEnabled ?: false,
+                thumbnailUrl = thumbnails[link.spotId],
+                latestRecordDate = latestRecordDates[link.spotId],
             )
         }
+    }
+
+    private fun spots(
+        cardNews: CardNews,
+        userId: Long?,
+        includeHidden: Boolean,
+        forUser: Boolean,
+    ): List<CardNewsSpotView> {
+        val links = cardNewsSpotRepository.findByCardNewsIdOrderByChipOrderAsc(requireNotNull(cardNews.id))
+        if (links.isEmpty()) return emptyList()
+        val spotsById = spotRepository.findAllById(links.map { it.spotId }.distinct())
+            .filter { includeHidden || it.visible }
+            .associateBy { requireNotNull(it.id) }
+        if (!forUser) return links.mapNotNull { link -> spotsById[link.spotId]?.let { chip(link, it) } }
+        return userSpots(links, spotsById, spotPreviewService.representativeStatuses(spotsById.values), userId)
     }
 
     private fun chip(link: CardNewsSpot, spot: Spot) = CardNewsSpotView(

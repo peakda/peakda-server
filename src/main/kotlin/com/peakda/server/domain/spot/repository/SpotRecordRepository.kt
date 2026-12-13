@@ -305,6 +305,22 @@ interface SpotRecordRepository : JpaRepository<SpotRecord, Long> {
         """,
     )
     fun findLastModifiedAtPerSpotByStatus(@Param("status") status: SpotRecordStatus): List<SpotRecordLastModifiedAt>
+
+    @Query(
+        value = """
+            SELECT r.spot_id AS "spotId",
+                   MAX(COALESCE(r.visited_date, CAST(r.created_at AT TIME ZONE 'Asia/Seoul' AS date))) AS "latestRecordDate"
+            FROM spot_records r
+            WHERE r.spot_id IN (:spotIds)
+              AND r.status = :status
+            GROUP BY r.spot_id
+        """,
+        nativeQuery = true,
+    )
+    fun findLatestRecordDates(
+        @Param("spotIds") spotIds: Collection<Long>,
+        @Param("status") status: String,
+    ): List<SpotLatestRecordDate>
 }
 
 /** [SpotRecordRepository.countBySpotIdInAndStatus] 프로젝션. */
@@ -323,6 +339,11 @@ interface UserRecordCount {
 interface SpotRecordLastModifiedAt {
     val spotId: Long
     val lastModifiedAt: Instant
+}
+
+interface SpotLatestRecordDate {
+    val spotId: Long
+    val latestRecordDate: LocalDate
 }
 
 interface SpotRecordBloomStageRow {
