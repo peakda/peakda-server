@@ -102,6 +102,28 @@ class CardNewsQueryService(
         return assembler.userSpots(picked, spotsById, statuses, userId)
     }
 
+    @Transactional(readOnly = true)
+    fun weeklyRecommendations(year: Int?, today: LocalDate): CardNewsWeeklyView {
+        val selectedYear = year ?: CardNewsWeek.of(today).year
+        val years = cardNewsRepository.findStartedWeekYears(
+            CardNewsStatus.PUBLISHED.name,
+            CardNewsType.SPOT_RECOMMENDATION.name,
+            today,
+        )
+        val posts = cardNewsRepository.findStartedBetween(
+            CardNewsStatus.PUBLISHED,
+            CardNewsType.SPOT_RECOMMENDATION,
+            CardNewsWeek.firstOf(selectedYear).startsOn,
+            CardNewsWeek.firstOf(selectedYear + 1).startsOn.minusDays(1),
+            today,
+        )
+        val weeks = assembler.cardsWithSpots(posts)
+            .groupBy { CardNewsWeek.of(it.cardNews.exposureStartsOn) }
+            .toSortedMap(compareByDescending { it.startsOn })
+            .map { (week, cards) -> CardNewsWeekView(week, cards) }
+        return CardNewsWeeklyView(years = years, year = selectedYear, totalCount = posts.size, weeks = weeks)
+    }
+
     private fun seasonOf(date: LocalDate): CollectionSeason = when (date.monthValue) {
         in 3..5 -> CollectionSeason.SPRING
         in 6..8 -> CollectionSeason.SUMMER

@@ -338,6 +338,49 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
         assertThat(queryService.peakSpots(null, TODAY).map { it.spot.id }).containsExactly(lastPeak)
     }
 
+    @Test
+    fun `가볼 곳 주차별 목록은 목요일 기준 연도로 노출이 끝난 글까지 주차별로 묶는다`() {
+        val sokcho = spot("속초 엑스포 타워", "강원특별자치도 속초시 엑스포로 72")
+        fun weekly(startsOn: LocalDate, publishedAt: String) = create(
+            recommendation(spots = listOf(sokcho)).copy(representative = false, exposureStartsOn = startsOn, exposureEndsOn = startsOn.plusDays(6)),
+            publishedAt = Instant.parse(publishedAt),
+        )
+        val tuesday = weekly(LocalDate.of(2026, 12, 1), "2026-12-01T00:00:00Z")
+        val sunday = weekly(LocalDate.of(2026, 12, 6), "2026-12-02T00:00:00Z")
+        val ended = weekly(LocalDate.of(2026, 11, 20), "2026-11-20T00:00:00Z")
+        val newYear = weekly(LocalDate.of(2026, 1, 1), "2026-01-01T00:00:00Z")
+        val lastYear = weekly(LocalDate.of(2025, 12, 28), "2025-12-28T00:00:00Z")
+        weekly(LocalDate.of(2024, 6, 3), "2024-06-03T00:00:00Z")
+        weekly(TODAY.plusDays(1), "2026-12-16T00:00:00Z")
+        create(recommendation(spots = listOf(sokcho)).copy(status = CardNewsStatus.DRAFT, exposureStartsOn = LocalDate.of(2023, 3, 1)))
+        create(story().copy(exposureStartsOn = LocalDate.of(2022, 3, 1), exposureEndsOn = LocalDate.of(2022, 3, 7)))
+
+        val thisYear = queryService.weeklyRecommendations(null, TODAY)
+
+        assertThat(thisYear.years).containsExactly(2026, 2025, 2024)
+        assertThat(thisYear.year).isEqualTo(2026)
+        assertThat(thisYear.totalCount).isEqualTo(4)
+        assertThat(thisYear.weeks.map { listOf(it.week.year, it.week.month, it.week.weekOfMonth) })
+            .containsExactly(listOf(2026, 12, 1), listOf(2026, 11, 3), listOf(2026, 1, 1))
+        assertThat(thisYear.weeks.map { it.week.startsOn to it.week.endsOn }).containsExactly(
+            LocalDate.of(2026, 11, 30) to LocalDate.of(2026, 12, 6),
+            LocalDate.of(2026, 11, 16) to LocalDate.of(2026, 11, 22),
+            LocalDate.of(2025, 12, 29) to LocalDate.of(2026, 1, 4),
+        )
+        assertThat(thisYear.weeks.map { week -> week.cards.map { it.cardNews.id } })
+            .containsExactly(listOf(sunday, tuesday), listOf(ended), listOf(newYear))
+        assertThat(thisYear.weeks.first().cards.first().spots.map { it.spot.id }).containsExactly(sokcho)
+
+        val previousYear = queryService.weeklyRecommendations(2025, TODAY)
+
+        assertThat(previousYear.totalCount).isEqualTo(1)
+        assertThat(previousYear.weeks.single().cards.single().cardNews.id).isEqualTo(lastYear)
+        assertThat(listOf(previousYear.weeks.single().week.month, previousYear.weeks.single().week.weekOfMonth)).containsExactly(12, 4)
+        assertThat(queryService.weeklyRecommendations(2023, TODAY).weeks).isEmpty()
+        assertThat(queryService.weeklyRecommendations(null, LocalDate.of(2027, 1, 2)).year).isEqualTo(2026)
+        assertThat(queryService.weeklyRecommendations(null, LocalDate.of(2025, 12, 30)).year).isEqualTo(2026)
+    }
+
     private fun create(command: SaveCardNewsCommand, publishedAt: Instant? = null): Long {
         val id = adminService.create(ADMIN_ID, command)
         if (publishedAt != null) cardNewsRepository.findById(id).get().publishedAt = publishedAt

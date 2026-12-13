@@ -10,10 +10,13 @@ import com.peakda.server.domain.cardnews.entity.CardNewsType
 import com.peakda.server.domain.cardnews.presentation.response.CardNewsCardResponse
 import com.peakda.server.domain.cardnews.presentation.response.CardNewsDetailResponse
 import com.peakda.server.domain.cardnews.presentation.response.CardNewsPeakSpotsResponse
+import com.peakda.server.domain.cardnews.presentation.response.CardNewsWeeklyResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springdoc.core.annotations.ParameterObject
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -64,4 +67,17 @@ interface CardNewsControllerDocs {
         @Parameter(hidden = true)
         @AuthenticationPrincipal principal: PrincipalDetails?,
     ): ResponseEntity<ApiResponse<CardNewsPeakSpotsResponse>>
+
+    @Operation(
+        summary = "이번 주 가볼 곳 주차별 목록",
+        description = "노출이 시작된 발행 가볼 곳 글을 노출 종료 여부와 상관없이 선택한 연도의 주차별로 묶어 조회한다. " +
+            "주는 월요일부터 일요일까지이고, 그 주 목요일이 속한 연도와 달로 n월 n주를 정한다. 글은 노출 시작일이 속한 주에 넣는다. " +
+            "year 를 빼면 오늘(KST)이 속한 주의 연도다.",
+    )
+    @ApiErrorResponses(ErrorCode.INVALID_REQUEST)
+    @GetMapping("/spot-recommendations/weekly")
+    fun weeklyRecommendations(
+        @Parameter(description = "주차 연도. 생략하면 오늘이 속한 주의 연도", example = "2026")
+        @RequestParam(name = "year", required = false) @Min(2000) @Max(2100) year: Int?,
+    ): ResponseEntity<ApiResponse<CardNewsWeeklyResponse>>
 }

@@ -10,6 +10,7 @@ import com.peakda.server.domain.cardnews.entity.CardNewsType
 import com.peakda.server.domain.cardnews.presentation.response.CardNewsCardResponse
 import com.peakda.server.domain.cardnews.presentation.response.CardNewsDetailResponse
 import com.peakda.server.domain.cardnews.presentation.response.CardNewsPeakSpotsResponse
+import com.peakda.server.domain.cardnews.presentation.response.CardNewsWeeklyResponse
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestMapping
@@ -41,6 +42,11 @@ class CardNewsController(
     override fun peakSpots(principal: PrincipalDetails?): ResponseEntity<ApiResponse<CardNewsPeakSpotsResponse>> {
         val views = cardNewsQueryService.peakSpots(principal?.getUser()?.id, LocalDate.now(KST))
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, CardNewsPeakSpotsResponse.from(views)))
+    }
+
+    override fun weeklyRecommendations(year: Int?): ResponseEntity<ApiResponse<CardNewsWeeklyResponse>> {
+        val view = cardNewsQueryService.weeklyRecommendations(year, LocalDate.now(KST))
+        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, CardNewsWeeklyResponse.from(view)))
     }
 
     companion object {

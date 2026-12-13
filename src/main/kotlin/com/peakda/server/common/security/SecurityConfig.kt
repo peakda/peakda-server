@@ -129,6 +129,7 @@ class SecurityConfig(
                         "/api/card-news",
                         "/api/card-news/{id:[0-9]+}",
                         "/api/card-news/peak-spots",
+                        "/api/card-news/spot-recommendations/weekly",
                         "/api/card-news/partner-links/{linkId:[0-9]+}/go",
                         "/api/festivals/**",
                         "/api/sitemap",
