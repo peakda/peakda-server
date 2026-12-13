@@ -282,6 +282,62 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
         assertThat(adminService.detail(id).spots.map { it.latestRecordDate }).containsOnlyNulls()
     }
 
+    @Test
+    fun `지금 절정 명소는 노출이 시작된 가볼 곳 글을 최근 발행 순, 칩 순으로 보며 절정과 피기 시작만 한 번씩 준다`() {
+        val started = attractionSpot("피기 시작", BloomStatus.STARTED)
+        val ended = attractionSpot("늦음", BloomStatus.ENDED)
+        val noEstimate = spot("추정 없음", "강원특별자치도 속초시")
+        val hiddenPeak = attractionSpot("숨긴 절정", BloomStatus.PEAK, visible = false)
+        val peak = attractionSpot("절정", BloomStatus.PEAK)
+        val olderPeak = attractionSpot("지난 글 절정", BloomStatus.PEAK)
+        val futurePeak = attractionSpot("노출 전 절정", BloomStatus.PEAK)
+        val storyPeak = attractionSpot("이야기 절정", BloomStatus.PEAK)
+        spotFavoriteRepository.saveAndFlush(SpotFavorite(userId = USER_ID, spotId = olderPeak, notifyEnabled = true))
+        create(
+            recommendation(spots = listOf(started, ended, noEstimate, hiddenPeak, peak)).copy(representative = false),
+            publishedAt = Instant.parse("2026-12-15T00:00:00Z"),
+        )
+        create(
+            recommendation(spots = listOf(peak, olderPeak)).copy(exposureStartsOn = TODAY.minusDays(60), exposureEndsOn = TODAY.minusDays(50)),
+            publishedAt = Instant.parse("2026-10-20T00:00:00Z"),
+        )
+        create(
+            recommendation(spots = listOf(futurePeak)).copy(exposureStartsOn = TODAY.plusDays(1), exposureEndsOn = TODAY.plusDays(7)),
+            publishedAt = Instant.parse("2026-12-16T00:00:00Z"),
+        )
+        create(recommendation(spots = listOf(futurePeak)).copy(status = CardNewsStatus.DRAFT))
+        create(story().copy(spots = listOf(spotCommand(storyPeak))), publishedAt = Instant.parse("2026-12-16T00:00:00Z"))
+
+        val spots = queryService.peakSpots(USER_ID, TODAY)
+
+        assertThat(spots.map { it.spot.id }).containsExactly(started, peak, olderPeak)
+        assertThat(spots.map { it.status }).containsExactly(BloomStatus.STARTED, BloomStatus.PEAK, BloomStatus.PEAK)
+        assertThat(spots.map { it.link.chipOrder }).containsExactly(1, 5, 2)
+        assertThat(spots.map { it.favorited }).containsExactly(false, false, true)
+        assertThat(spots.map { it.notifyEnabled }).containsExactly(false, false, true)
+        assertThat(queryService.peakSpots(null, TODAY).map { it.favorited }).containsOnly(false)
+    }
+
+    @Test
+    fun `지금 절정 명소는 최대 8개다`() {
+        val manyPeaks = (1..9).map { attractionSpot("절정 $it", BloomStatus.PEAK) }
+        create(recommendation(spots = manyPeaks), publishedAt = Instant.parse("2026-12-15T00:00:00Z"))
+
+        assertThat(queryService.peakSpots(null, TODAY).map { it.spot.id }).containsExactlyElementsOf(manyPeaks.take(8))
+    }
+
+    @Test
+    fun `지금 절정 명소는 앞쪽 글에 없으면 다음 묶음의 글까지 찾는다`() {
+        val ended = attractionSpot("늦음", BloomStatus.ENDED)
+        repeat(20) { index ->
+            create(recommendation(spots = listOf(ended)), publishedAt = Instant.parse("2026-12-15T00:00:00Z").minusSeconds(index.toLong()))
+        }
+        val lastPeak = attractionSpot("마지막 글 절정", BloomStatus.PEAK)
+        create(recommendation(spots = listOf(lastPeak)), publishedAt = Instant.parse("2026-11-01T00:00:00Z"))
+
+        assertThat(queryService.peakSpots(null, TODAY).map { it.spot.id }).containsExactly(lastPeak)
+    }
+
     private fun create(command: SaveCardNewsCommand, publishedAt: Instant? = null): Long {
         val id = adminService.create(ADMIN_ID, command)
         if (publishedAt != null) cardNewsRepository.findById(id).get().publishedAt = publishedAt

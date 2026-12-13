@@ -1,10 +1,16 @@
 package com.peakda.server.domain.cardnews.application
 
+import com.peakda.server.domain.cardnews.entity.CardNewsSpot
 import com.peakda.server.domain.cardnews.entity.CardNewsStatus
 import com.peakda.server.domain.cardnews.entity.CardNewsType
 import com.peakda.server.domain.cardnews.exception.CardNewsNotFoundException
 import com.peakda.server.domain.cardnews.repository.CardNewsRepository
+import com.peakda.server.domain.cardnews.repository.CardNewsSpotRepository
 import com.peakda.server.domain.collection.entity.CollectionSeason
+import com.peakda.server.domain.seasonal.entity.BloomStatus
+import com.peakda.server.domain.spot.application.SpotPreviewService
+import com.peakda.server.domain.spot.entity.Spot
+import com.peakda.server.domain.spot.repository.SpotRepository
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
@@ -16,6 +22,9 @@ import java.time.LocalDate
 @Service
 class CardNewsQueryService(
     private val cardNewsRepository: CardNewsRepository,
+    private val cardNewsSpotRepository: CardNewsSpotRepository,
+    private val spotRepository: SpotRepository,
+    private val spotPreviewService: SpotPreviewService,
     private val assembler: CardNewsViewAssembler,
 ) {
     @Transactional(readOnly = true)
@@ -62,6 +71,37 @@ class CardNewsQueryService(
         return assembler.detail(cardNews, userId, forAdmin = false)
     }
 
+    @Transactional(readOnly = true)
+    fun peakSpots(userId: Long?, today: LocalDate): List<CardNewsSpotView> {
+        val picked = mutableListOf<CardNewsSpot>()
+        val seenSpotIds = mutableSetOf<Long>()
+        val spotsById = mutableMapOf<Long, Spot>()
+        val statuses = mutableMapOf<Long, BloomStatus>()
+        var pageable: Pageable = PageRequest.of(0, PEAK_SPOT_SCAN_SIZE)
+        while (picked.size < PEAK_SPOT_LIMIT) {
+            val posts = cardNewsRepository.findStartedOn(CardNewsStatus.PUBLISHED, CardNewsType.SPOT_RECOMMENDATION, today, pageable)
+            val linksByCardNewsId = posts.content.takeIf { it.isNotEmpty() }
+                ?.let { cardNewsSpotRepository.findByCardNewsIdInOrderByCardNewsIdAscChipOrderAsc(it.map { post -> requireNotNull(post.id) }) }
+                .orEmpty()
+                .groupBy { it.cardNewsId }
+            val candidates = posts.content.flatMap { linksByCardNewsId[it.id].orEmpty() }.filter { seenSpotIds.add(it.spotId) }
+            if (candidates.isNotEmpty()) {
+                val visibleSpots = spotRepository.findAllById(candidates.map { it.spotId }).filter { it.visible }.associateBy { requireNotNull(it.id) }
+                val pageStatuses = spotPreviewService.representativeStatuses(visibleSpots.values)
+                candidates.filter { pageStatuses[it.spotId] in PEAK_SPOT_STATUSES }
+                    .take(PEAK_SPOT_LIMIT - picked.size)
+                    .forEach { link ->
+                        picked += link
+                        spotsById[link.spotId] = visibleSpots.getValue(link.spotId)
+                        statuses[link.spotId] = pageStatuses.getValue(link.spotId)
+                    }
+            }
+            if (!posts.hasNext()) break
+            pageable = posts.nextPageable()
+        }
+        return assembler.userSpots(picked, spotsById, statuses, userId)
+    }
+
     private fun seasonOf(date: LocalDate): CollectionSeason = when (date.monthValue) {
         in 3..5 -> CollectionSeason.SPRING
         in 6..8 -> CollectionSeason.SUMMER
@@ -73,5 +113,8 @@ class CardNewsQueryService(
         private const val FEATURED_SPOT_LIMIT = 4
         private const val SEASON_STORY_LIMIT = 20
         private const val OTHER_SEASON_STORY_LIMIT = 4
+        private const val PEAK_SPOT_LIMIT = 8
+        private const val PEAK_SPOT_SCAN_SIZE = 20
+        private val PEAK_SPOT_STATUSES = setOf(BloomStatus.PEAK, BloomStatus.STARTED)
     }
 }

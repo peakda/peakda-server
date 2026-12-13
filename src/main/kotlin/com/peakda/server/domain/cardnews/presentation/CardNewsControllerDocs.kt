@@ -9,6 +9,7 @@ import com.peakda.server.common.security.principal.PrincipalDetails
 import com.peakda.server.domain.cardnews.entity.CardNewsType
 import com.peakda.server.domain.cardnews.presentation.response.CardNewsCardResponse
 import com.peakda.server.domain.cardnews.presentation.response.CardNewsDetailResponse
+import com.peakda.server.domain.cardnews.presentation.response.CardNewsPeakSpotsResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -51,4 +52,16 @@ interface CardNewsControllerDocs {
         @Parameter(description = "카드뉴스 id", example = "12")
         @PathVariable("id") id: Long,
     ): ResponseEntity<ApiResponse<CardNewsDetailResponse>>
+
+    @Operation(
+        summary = "이번 주 가볼 곳의 지금 절정인 명소",
+        description = "노출이 시작된 발행 가볼 곳 글을 최근 발행 순으로, 글 안에서는 칩 순서로 보며 " +
+            "오늘 상태가 절정(PEAK)이나 피기 시작(STARTED)인 명소를 최대 8개 고른다. 숨긴 명소는 빼고 같은 명소는 한 번만 준다. " +
+            "비로그인은 찜, 알림이 false 다.",
+    )
+    @GetMapping("/peak-spots")
+    fun peakSpots(
+        @Parameter(hidden = true)
+        @AuthenticationPrincipal principal: PrincipalDetails?,
+    ): ResponseEntity<ApiResponse<CardNewsPeakSpotsResponse>>
 }

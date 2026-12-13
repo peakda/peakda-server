@@ -6,6 +6,7 @@ import com.peakda.server.domain.cardnews.entity.CardNewsType
 import com.peakda.server.domain.collection.entity.CollectionSeason
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.data.domain.Slice
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -81,4 +82,20 @@ interface CardNewsRepository : JpaRepository<CardNews, Long> {
         @Param("date") date: LocalDate,
         pageable: Pageable,
     ): Page<CardNews>
+
+    @Query(
+        """
+            SELECT c FROM CardNews c
+            WHERE c.status = :status
+              AND c.type = :type
+              AND c.exposureStartsOn <= :date
+            ORDER BY c.publishedAt DESC, c.id DESC
+        """,
+    )
+    fun findStartedOn(
+        @Param("status") status: CardNewsStatus,
+        @Param("type") type: CardNewsType,
+        @Param("date") date: LocalDate,
+        pageable: Pageable,
+    ): Slice<CardNews>
 }
