@@ -22,6 +22,12 @@ data class CardNewsSpotResponse(
     @field:Schema(description = "전체 주소", example = "강원특별자치도 속초시 엑스포로 72")
     val address: String?,
 
+    @field:Schema(
+        description = "명소 사진 URL. 관광공사 썸네일을 먼저 쓰고, 없으면 최근 공개 방문 기록의 사진. 둘 다 없으면 null",
+        example = "https://img.peakda.kr/spots/100/thumbnail.jpg",
+    )
+    val thumbnailUrl: String?,
+
     @field:Schema(description = "위도", example = "38.19")
     val latitude: Double,
 
@@ -40,6 +46,12 @@ data class CardNewsSpotResponse(
     @field:Schema(description = "로그인 사용자의 알림 여부. 비로그인은 false", example = "false")
     val notifyEnabled: Boolean,
 
+    @field:Schema(
+        description = "가장 최근 공개 방문 기록의 방문일(KST). 방문일이 없는 기록은 작성일. 공개 방문 기록이 없으면 null",
+        example = "2026-12-10",
+    )
+    val latestRecordDate: LocalDate?,
+
     @field:Schema(description = "점등 시간, 운영 기간 등의 출처 문구. 없으면 null")
     val sourceNote: String?,
 
@@ -53,12 +65,14 @@ data class CardNewsSpotResponse(
             name = view.spot.name,
             region = view.region,
             address = view.spot.address,
+            thumbnailUrl = view.thumbnailUrl,
             latitude = view.spot.latitude,
             longitude = view.spot.longitude,
             visible = view.spot.visible,
             status = view.status,
             favorited = view.favorited,
             notifyEnabled = view.notifyEnabled,
+            latestRecordDate = view.latestRecordDate,
             sourceNote = view.link.sourceNote,
             checkedOn = view.link.checkedOn,
         )

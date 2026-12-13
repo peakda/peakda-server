@@ -15,10 +15,21 @@ import com.peakda.server.domain.cardnews.repository.CardNewsSlideRepository
 import com.peakda.server.domain.cardnews.repository.CardNewsSpotRepository
 import com.peakda.server.domain.cardnews.repository.PartnerLinkClickRepository
 import com.peakda.server.domain.collection.entity.CollectionSeason
+import com.peakda.server.domain.seasonal.entity.BloomCategory
+import com.peakda.server.domain.seasonal.entity.BloomStatus
+import com.peakda.server.domain.seasonal.entity.Estimator
+import com.peakda.server.domain.seasonal.entity.SeasonalBloomEstimate
+import com.peakda.server.domain.seasonal.repository.SeasonalBloomEstimateRepository
+import com.peakda.server.domain.spot.application.SpotRecordPhotoUrlResolver
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotFavorite
+import com.peakda.server.domain.spot.entity.SpotRecord
+import com.peakda.server.domain.spot.entity.SpotRecordPhoto
+import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
 import com.peakda.server.domain.spot.repository.SpotFavoriteRepository
+import com.peakda.server.domain.spot.repository.SpotRecordPhotoRepository
+import com.peakda.server.domain.spot.repository.SpotRecordRepository
 import com.peakda.server.domain.spot.repository.SpotRepository
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
@@ -29,6 +40,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 @Transactional
 class CardNewsIntegrationTest : IntegrationTestSupport() {
@@ -44,6 +56,12 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
     @Autowired lateinit var spotRepository: SpotRepository
     @Autowired lateinit var spotFavoriteRepository: SpotFavoriteRepository
     @Autowired lateinit var entityManager: EntityManager
+    @Autowired lateinit var estimateRepository: SeasonalBloomEstimateRepository
+    @Autowired lateinit var spotRecordRepository: SpotRecordRepository
+    @Autowired lateinit var spotRecordPhotoRepository: SpotRecordPhotoRepository
+    @Autowired lateinit var spotRecordPhotoUrlResolver: SpotRecordPhotoUrlResolver
+
+    private var nextAttractionId = 990_000L
 
     @Test
     fun `이번 주 가볼 곳은 노출 중인 대표 명소 추천 중 최근 발행 1개이고 숨긴 명소를 빼고 칩 4개까지 준다`() {
@@ -247,6 +265,23 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
         assertThat(cardNewsSpotRepository.findByCardNewsIdOrderByChipOrderAsc(id).single().sourceNote).isEqualTo("구청 공지")
     }
 
+    @Test
+    fun `상세 연결 명소에 명소 사진과 공개 방문 기록의 최근 방문일을 준다`() {
+        val jeonju = spot("전주 한옥마을", "전북특별자치도 전주시 완산구")
+        val sokcho = spot("속초 엑스포 타워", "강원특별자치도 속초시 엑스포로 72")
+        record(jeonju, visitedDate = LocalDate.of(2026, 12, 1))
+        val undated = record(jeonju, visitedDate = null, createdAt = Instant.parse("2026-12-09T16:00:00Z"))
+        record(jeonju, visitedDate = LocalDate.of(2026, 12, 15), status = SpotRecordStatus.HIDDEN)
+        spotRecordPhotoRepository.saveAndFlush(SpotRecordPhoto(spotRecordId = undated, objectKey = "records/jeonju.webp", sortOrder = 1))
+        val id = create(recommendation(spots = listOf(jeonju, sokcho)))
+
+        val spots = queryService.detail(id, null, TODAY).spots
+
+        assertThat(spots.map { it.latestRecordDate }).containsExactly(LocalDate.of(2026, 12, 10), null)
+        assertThat(spots.map { it.thumbnailUrl }).containsExactly(spotRecordPhotoUrlResolver.thumbnailUrl("records/jeonju.webp"), null)
+        assertThat(adminService.detail(id).spots.map { it.latestRecordDate }).containsOnlyNulls()
+    }
+
     private fun create(command: SaveCardNewsCommand, publishedAt: Instant? = null): Long {
         val id = adminService.create(ADMIN_ID, command)
         if (publishedAt != null) cardNewsRepository.findById(id).get().publishedAt = publishedAt
@@ -265,6 +300,37 @@ class CardNewsIntegrationTest : IntegrationTestSupport() {
                 Spot(type = SpotType.LOCAL, name = name, address = address, latitude = 37.5, longitude = 127.0, visible = visible),
             ).id,
         )
+
+    private fun attractionSpot(name: String, status: BloomStatus?, visible: Boolean = true): Long {
+        val attractionId = nextAttractionId++
+        val id = requireNotNull(
+            spotRepository.saveAndFlush(
+                Spot(type = SpotType.ATTRACTION, attractionId = attractionId, name = name, address = "강원특별자치도 속초시", latitude = 37.5, longitude = 127.0, visible = visible),
+            ).id,
+        )
+        if (status != null) {
+            estimateRepository.saveAndFlush(
+                SeasonalBloomEstimate(attractionId, BloomCategory.CHERRY, LocalDate.now(ZoneId.of("Asia/Seoul")), status, 0.8, Estimator.CALENDAR),
+            )
+        }
+        return id
+    }
+
+    private fun record(
+        spotId: Long,
+        visitedDate: LocalDate?,
+        status: SpotRecordStatus = SpotRecordStatus.PUBLISHED,
+        createdAt: Instant? = null,
+    ): Long {
+        val id = requireNotNull(spotRecordRepository.saveAndFlush(SpotRecord(spotId = spotId, userId = USER_ID, visitedDate = visitedDate, status = status)).id)
+        if (createdAt != null) {
+            entityManager.createNativeQuery("UPDATE spot_records SET created_at = :createdAt WHERE id = :id")
+                .setParameter("createdAt", createdAt)
+                .setParameter("id", id)
+                .executeUpdate()
+        }
+        return id
+    }
 
     private fun recommendation(spots: List<Long>) = base(CardNewsType.SPOT_RECOMMENDATION).copy(
         representative = true,
