@@ -1,8 +1,10 @@
 package com.peakda.server.domain.spot.application
 
 import com.peakda.server.domain.collection.entity.CollectionFlower
+import com.peakda.server.domain.spot.entity.AffiliateLinkPlatform
 import com.peakda.server.domain.spot.entity.BloomStage
 import com.peakda.server.domain.spot.entity.ContentLinkPlatform
+import com.peakda.server.domain.spot.entity.ContentLinkType
 import com.peakda.server.domain.spot.entity.FlowerKey
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
@@ -24,6 +26,7 @@ data class SpotRecordView(
     val createdAt: Instant,
     val updatedAt: Instant,
     val legacyReactions: LegacyReactionOverview,
+    val affiliateLink: AffiliateLinkView? = null,
 )
 
 data class SpotView(
@@ -41,7 +44,8 @@ data class PlantView(
     val collectionFlower: CollectionFlower? = null,
     val flowerKey: FlowerKey? = null,
 )
-data class ContentLinkView(val url: String, val platform: ContentLinkPlatform)
+data class ContentLinkView(val url: String, val platform: ContentLinkPlatform, val type: ContentLinkType? = null)
+data class AffiliateLinkView(val url: String, val platform: AffiliateLinkPlatform, val productName: String)
 data class PhotoView(
     val objectKey: String,
     val url: String,

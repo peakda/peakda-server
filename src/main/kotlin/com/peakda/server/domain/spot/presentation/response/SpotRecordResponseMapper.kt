@@ -2,6 +2,7 @@ package com.peakda.server.domain.spot.presentation.response
 
 import com.peakda.server.domain.feed.application.ReactionOverview
 import com.peakda.server.domain.feed.presentation.v2.response.toResponse
+import com.peakda.server.domain.spot.application.AffiliateLinkView
 import com.peakda.server.domain.spot.application.SpotRecordView
 import com.peakda.server.domain.spot.application.PhotoView
 import com.peakda.server.domain.spot.application.SpotView
@@ -14,7 +15,8 @@ fun SpotRecordView.toRecordResponse(reactions: ReactionOverview): SpotRecordResp
     visitedDate = visitedDate,
     bloomStage = bloomStage,
     memo = memo,
-    contentLink = contentLink?.let { SpotRecordResponse.ContentLink(it.url, it.platform) },
+    contentLink = contentLink?.let { SpotRecordResponse.ContentLink(it.url, it.platform, it.type) },
+    affiliateLink = affiliateLink?.toResponse(),
     plants = plants.map { SpotRecordResponse.PlantSummary(it.id, it.name) },
     photos = photos.map { it.toResponse() },
     status = status,
@@ -34,7 +36,8 @@ fun SpotRecordView.toRecordSummaryResponse(reactions: ReactionOverview): SpotRec
         visitedDate = visitedDate,
         bloomStage = bloomStage,
         memo = memo,
-        contentLink = contentLink?.let { SpotRecordResponse.ContentLink(it.url, it.platform) },
+        contentLink = contentLink?.let { SpotRecordResponse.ContentLink(it.url, it.platform, it.type) },
+        affiliateLink = affiliateLink?.toResponse(),
         plants = plants.map { SpotRecordResponse.PlantSummary(it.id, it.name) },
         coverPhoto = mappedPhotos.firstOrNull(),
         photos = mappedPhotos,
@@ -49,3 +52,4 @@ fun SpotRecordView.toRecordSummaryResponse(reactions: ReactionOverview): SpotRec
 private fun SpotView.toResponse() = SpotRecordResponse.SpotSummary(id, type, name, address, attractionId)
 private fun UserView.toResponse() = SpotRecordResponse.UserSummary(id, nickname, profileImageUrl)
 private fun PhotoView.toResponse() = SpotRecordResponse.PhotoEntry(objectKey, url, sortOrder, variants)
+private fun AffiliateLinkView.toResponse() = SpotRecordResponse.AffiliateLink(url, platform, productName)
