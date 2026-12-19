@@ -4,6 +4,7 @@ import com.peakda.server.domain.feed.application.ReactionOverview
 import com.peakda.server.domain.feed.application.ReactionPage
 import com.peakda.server.domain.feed.application.ReactionState
 import com.peakda.server.domain.feed.application.ReactionTally
+import com.peakda.server.domain.spot.application.AffiliateLinkView
 import com.peakda.server.domain.spot.application.PhotoView
 import com.peakda.server.domain.spot.application.PlantView
 import com.peakda.server.domain.spot.application.SpotRecordView
@@ -20,7 +21,8 @@ fun SpotRecordView.toFeedRecordResponse(reactions: ReactionOverview, following: 
     visitedDate = visitedDate,
     bloomStage = bloomStage,
     memo = memo,
-    contentLink = contentLink?.let { FeedRecordResponse.ContentLink(it.url, it.platform) },
+    contentLink = contentLink?.let { FeedRecordResponse.ContentLink(it.url, it.platform, it.type) },
+    affiliateLink = affiliateLink?.toFeedAffiliateLink(),
     plants = plants.map { it.toFeedPlantSummary() },
     photos = photos.map { it.toFeedPhotoEntry() },
     status = status,
@@ -43,7 +45,8 @@ fun SpotRecordView.toFeedRecordSummaryResponse(
         visitedDate = visitedDate,
         bloomStage = bloomStage,
         memo = memo,
-        contentLink = contentLink?.let { FeedRecordResponse.ContentLink(it.url, it.platform) },
+        contentLink = contentLink?.let { FeedRecordResponse.ContentLink(it.url, it.platform, it.type) },
+        affiliateLink = affiliateLink?.toFeedAffiliateLink(),
         plants = plants.map { it.toFeedPlantSummary() },
         coverPhoto = photoEntries.firstOrNull(),
         photos = photoEntries,
@@ -58,3 +61,5 @@ fun SpotRecordView.toFeedRecordSummaryResponse(
 private fun PlantView.toFeedPlantSummary() = FeedRecordResponse.PlantSummary(id, name, collectionFlower, flowerKey)
 
 private fun PhotoView.toFeedPhotoEntry() = FeedRecordResponse.PhotoEntry(objectKey, url, sortOrder, variants, width, height)
+
+private fun AffiliateLinkView.toFeedAffiliateLink() = FeedRecordResponse.AffiliateLink(url, platform, productName)

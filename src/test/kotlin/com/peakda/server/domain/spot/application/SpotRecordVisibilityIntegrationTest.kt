@@ -172,6 +172,33 @@ class SpotRecordVisibilityIntegrationTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `기록 API는 광고·협찬 표시와 제휴 상품 링크를 저장해 응답하고 상품명 없는 제휴 링크는 400이다`() {
+        val spot = """{"existingSpotId":$spotId,"type":"LOCAL","name":"숨김 테스트","latitude":37.0,"longitude":127.0}"""
+        val created = mvc.perform(post("/api/spots/records").contentType(MediaType.APPLICATION_JSON).content(
+            """{"spotInput":$spot,"status":"DRAFT","contentLinkUrl":"youtu.be/x","contentLinkType":"SPONSORED",""" +
+                """"affiliateLinkUrl":"https://link.coupang.com/a/abc","affiliateProductName":"캠핑 의자"}""",
+        )).andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.contentLink.url").value("https://youtu.be/x"))
+            .andExpect(jsonPath("$.data.contentLink.platform").value("YOUTUBE"))
+            .andExpect(jsonPath("$.data.contentLink.type").value("SPONSORED"))
+            .andExpect(jsonPath("$.data.affiliateLink.url").value("https://link.coupang.com/a/abc"))
+            .andExpect(jsonPath("$.data.affiliateLink.platform").value("COUPANG"))
+            .andExpect(jsonPath("$.data.affiliateLink.productName").value("캠핑 의자"))
+            .andReturn().response.contentAsString
+        val id = mapper.readTree(created).path("data").path("id").asLong()
+
+        mvc.perform(patch("/api/spots/records/$id").contentType(MediaType.APPLICATION_JSON).content(
+            """{"contentLinkType":"AD","affiliateLinkUrl":""}""",
+        )).andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.contentLink.type").value("AD"))
+            .andExpect(jsonPath("$.data.affiliateLink").doesNotExist())
+
+        mvc.perform(patch("/api/spots/records/$id").contentType(MediaType.APPLICATION_JSON).content(
+            """{"affiliateLinkUrl":"https://coupa.ng/abc"}""",
+        )).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("SPOT_RECORD_INVALID_AFFILIATE_LINK"))
+    }
+
+    @Test
     fun `미완성 초안 게시와 관리자 초안 숨김은 기존 400이고 없는 기록은 404이다`() {
         val id = saveRecord(SpotRecordStatus.DRAFT)
         mvc.perform(post("/api/spots/records/$id/publish")).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("SPOT_RECORD_INVALID_STATUS"))

@@ -47,6 +47,20 @@ class SpotRecord(
     var contentLinkPlatform: ContentLinkPlatform? = null,
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "content_link_type", columnDefinition = "TEXT")
+    var contentLinkType: ContentLinkType? = null,
+
+    @Column(name = "affiliate_link_url", columnDefinition = "TEXT")
+    var affiliateLinkUrl: String? = null,
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "affiliate_link_platform", columnDefinition = "TEXT")
+    var affiliateLinkPlatform: AffiliateLinkPlatform? = null,
+
+    @Column(name = "affiliate_product_name", columnDefinition = "TEXT")
+    var affiliateProductName: String? = null,
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, columnDefinition = "TEXT")
     var status: SpotRecordStatus,
 

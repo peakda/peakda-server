@@ -8,6 +8,8 @@ import com.peakda.server.domain.feed.presentation.response.toLegacyFeedRecordRes
 import com.peakda.server.domain.feed.presentation.response.toLegacyFeedRecordSummaryResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toFeedRecordResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toFeedRecordSummaryResponse
+import com.peakda.server.domain.feed.presentation.v2.response.FeedRecordResponse
+import com.peakda.server.domain.spot.application.AffiliateLinkView
 import com.peakda.server.domain.spot.application.ContentLinkView
 import com.peakda.server.domain.spot.application.LegacyReactionOverview
 import com.peakda.server.domain.spot.application.PhotoView
@@ -15,7 +17,9 @@ import com.peakda.server.domain.spot.application.PlantView
 import com.peakda.server.domain.spot.application.SpotRecordView
 import com.peakda.server.domain.spot.application.SpotView
 import com.peakda.server.domain.spot.application.UserView
+import com.peakda.server.domain.spot.entity.AffiliateLinkPlatform
 import com.peakda.server.domain.spot.entity.ContentLinkPlatform
+import com.peakda.server.domain.spot.entity.ContentLinkType
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
 import com.peakda.server.domain.collection.entity.CollectionFlower
@@ -148,5 +152,25 @@ class FeedResponseMapperTest {
         }
         assertThat(summary.coverPhoto?.width).isEqualTo(1200)
         assertThat(summary.coverPhoto?.height).isEqualTo(1600)
+    }
+
+    @Test
+    fun `v2 응답은 일반 링크의 광고·협찬 표시와 제휴 상품 링크를 목록과 상세에 같이 준다`() {
+        val overview = ReactionOverview(emptyList(), false)
+        val linked = view.copy(
+            contentLink = ContentLinkView("https://youtu.be/x", ContentLinkPlatform.YOUTUBE, ContentLinkType.SPONSORED),
+            affiliateLink = AffiliateLinkView("https://coupa.ng/abc", AffiliateLinkPlatform.COUPANG, "캠핑 의자"),
+        )
+
+        val detail = linked.toFeedRecordResponse(overview)
+        val summary = linked.toFeedRecordSummaryResponse(overview)
+
+        val expectedLink = FeedRecordResponse.ContentLink("https://youtu.be/x", ContentLinkPlatform.YOUTUBE, ContentLinkType.SPONSORED)
+        val expectedAffiliate = FeedRecordResponse.AffiliateLink("https://coupa.ng/abc", AffiliateLinkPlatform.COUPANG, "캠핑 의자")
+        assertThat(detail.contentLink).isEqualTo(expectedLink)
+        assertThat(summary.contentLink).isEqualTo(expectedLink)
+        assertThat(detail.affiliateLink).isEqualTo(expectedAffiliate)
+        assertThat(summary.affiliateLink).isEqualTo(expectedAffiliate)
+        assertThat(view.toFeedRecordSummaryResponse(overview).affiliateLink).isNull()
     }
 }
