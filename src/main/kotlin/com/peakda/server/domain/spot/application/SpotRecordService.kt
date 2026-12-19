@@ -39,7 +39,7 @@ class SpotRecordService(
 
     fun create(command: CreateSpotRecordCommand): SpotRecordResponse {
         if (command.status == SpotRecordStatus.HIDDEN) throw SpotRecordInvalidStatusException()
-        val contentLinkUrl = command.contentLinkUrl?.let { SpotRecordContentLinkPolicy.normalize(it) }
+        val links = SpotRecordContentLinkPolicy.resolve(SpotRecordLinks(), command.linkChange)
         validatePlantIds(command.plantIds)
         validatePhotoKeysCount(command.photoKeys.size)
         if (command.status == SpotRecordStatus.PUBLISHED) {
@@ -61,7 +61,7 @@ class SpotRecordService(
             existingDraft.visitedDate = command.visitedDate
             existingDraft.bloomStage = command.bloomStage
             existingDraft.memo = command.memo
-            existingDraft.applyContentLink(contentLinkUrl)
+            existingDraft.applyLinks(links)
             existingDraft.status = command.status
             existingDraft.publishedAt = if (command.status == SpotRecordStatus.PUBLISHED) now else null
             existingDraft
@@ -75,7 +75,7 @@ class SpotRecordService(
                     memo = command.memo,
                     status = command.status,
                     publishedAt = if (command.status == SpotRecordStatus.PUBLISHED) now else null,
-                ).apply { applyContentLink(contentLinkUrl) }
+                ).apply { applyLinks(links) }
             )
         }
 
@@ -90,7 +90,7 @@ class SpotRecordService(
         command.visitedDate?.let { record.visitedDate = it }
         command.bloomStage?.let { record.bloomStage = it }
         command.memo?.let { record.memo = it.takeIf { value -> value.isNotEmpty() } }
-        command.contentLinkUrl?.let { record.applyContentLink(SpotRecordContentLinkPolicy.normalize(it)) }
+        record.applyLinks(SpotRecordContentLinkPolicy.resolve(record.links(), command.linkChange))
         command.plantIds?.let {
             validatePlantIds(it)
             replacePlants(command.recordId, it)
@@ -179,10 +179,15 @@ class SpotRecordService(
         return record
     }
 
-    /** 정규화된 URL 을 저장하고 플랫폼을 다시 분류한다. null 이면 링크를 지운다. */
-    private fun SpotRecord.applyContentLink(normalizedUrl: String?) {
-        contentLinkUrl = normalizedUrl
-        contentLinkPlatform = normalizedUrl?.let { SpotRecordContentLinkPolicy.classify(it) }
+    private fun SpotRecord.links() = SpotRecordLinks(contentLinkUrl, contentLinkType, affiliateLinkUrl, affiliateProductName)
+
+    private fun SpotRecord.applyLinks(links: SpotRecordLinks) {
+        contentLinkUrl = links.contentLinkUrl
+        contentLinkPlatform = links.contentLinkUrl?.let { SpotRecordContentLinkPolicy.classify(it) }
+        contentLinkType = links.contentLinkType
+        affiliateLinkUrl = links.affiliateLinkUrl
+        affiliateLinkPlatform = links.affiliateLinkUrl?.let { SpotRecordContentLinkPolicy.classifyAffiliate(it) }
+        affiliateProductName = links.affiliateProductName
     }
 
     private fun validatePlantIds(plantIds: List<Long>) {
