@@ -8,6 +8,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
+import javax.imageio.ImageReader
 
 @Component
 class ImageResizer {
@@ -21,8 +22,19 @@ class ImageResizer {
     fun resize(source: ByteArray, variants: List<ImageVariant>): List<ResizedImage> {
         require(variants.isNotEmpty()) { "variants must not be empty" }
         val original = decode(source)
-        return variants.map { variant -> ResizedImage(variant, render(original, variant)) }
+        return variants.map { variant ->
+            val bytes = render(original, variant)
+            val size = try {
+                sizeOf(bytes)
+            } catch (e: ImageException) {
+                throw ImageException(ErrorCode.IMAGE_PROCESSING_FAILED)
+            }
+            ResizedImage(variant, bytes, size)
+        }
     }
+
+    fun sizeOf(source: ByteArray): ImageSize =
+        withReader(source) { reader -> ImageSize(reader.getWidth(0), reader.getHeight(0)) }
 
     /**
      * 헤더로 가로·세로를 먼저 읽고, 픽셀 수가 상한을 넘으면 디코드하지 않는다.
@@ -30,17 +42,22 @@ class ImageResizer {
      * PNG·WebP 는 수 KB 파일로도 수 GB 래스터를 만들 수 있다. 디코드 중 OutOfMemoryError 가 나면
      * 서버가 통째로 내려가므로(ExitOnOutOfMemoryError) 파일 크기 검사만으로는 막을 수 없다.
      */
-    private fun decode(source: ByteArray): BufferedImage {
+    private fun decode(source: ByteArray): BufferedImage =
+        withReader(source) { reader ->
+            if (reader.getWidth(0).toLong() * reader.getHeight(0) > MAX_PIXELS) {
+                throw ImageException(ErrorCode.IMAGE_SIZE_EXCEEDED)
+            }
+            reader.read(0)
+        }
+
+    private fun <T> withReader(source: ByteArray, block: (ImageReader) -> T): T {
         try {
             ImageIO.createImageInputStream(ByteArrayInputStream(source)).use { input ->
                 val reader = input?.let { ImageIO.getImageReaders(it) }?.takeIf { it.hasNext() }?.next()
                     ?: throw ImageException(ErrorCode.INVALID_IMAGE_FORMAT)
                 try {
                     reader.setInput(input, true, true)
-                    if (reader.getWidth(0).toLong() * reader.getHeight(0) > MAX_PIXELS) {
-                        throw ImageException(ErrorCode.IMAGE_SIZE_EXCEEDED)
-                    }
-                    return reader.read(0)
+                    return block(reader)
                 } finally {
                     reader.dispose()
                 }

@@ -1,6 +1,7 @@
 package com.peakda.server.domain.spot.application
 
 import com.peakda.server.common.image.ImageResizer
+import com.peakda.server.common.image.ImageSize
 import com.peakda.server.common.image.ResizedImage
 import com.peakda.server.common.storage.ObjectStorage
 import com.peakda.server.common.test.IntegrationTestSupport
@@ -158,7 +159,7 @@ class SpotRecordPhotoBackfillIntegrationTest : IntegrationTestSupport() {
                 }
             }
             check(deleteEntered.await(5, TimeUnit.SECONDS))
-            val backfillFuture = executor.submit<SpotRecordPhotoVariantBackfillResult> { backfill.backfill(50) }
+            val backfillFuture = executor.submit<SpotRecordPhotoBackfillResult> { backfill.backfill(50) }
             assertThatThrownBy { backfillFuture.get(200, TimeUnit.MILLISECONDS) }
                 .isInstanceOf(TimeoutException::class.java)
             releaseDelete.countDown()
@@ -191,7 +192,7 @@ class SpotRecordPhotoBackfillIntegrationTest : IntegrationTestSupport() {
         }.`when`(storage).upload(anyString(), any(ByteArray::class.java) ?: byteArrayOf(), anyString())
         val executor = Executors.newFixedThreadPool(2)
         try {
-            val backfillFuture = executor.submit<SpotRecordPhotoVariantBackfillResult> { backfill.backfill(50) }
+            val backfillFuture = executor.submit<SpotRecordPhotoBackfillResult> { backfill.backfill(50) }
             check(uploadEntered.await(5, TimeUnit.SECONDS))
             val deleteFuture = executor.submit { recordService.delete(recordId, 7L) }
             assertThatThrownBy { deleteFuture.get(200, TimeUnit.MILLISECONDS) }
@@ -227,7 +228,7 @@ class SpotRecordPhotoBackfillIntegrationTest : IntegrationTestSupport() {
         }.`when`(storage).upload(anyString(), any(ByteArray::class.java) ?: byteArrayOf(), anyString())
         val executor = Executors.newFixedThreadPool(2)
         try {
-            val backfillFuture = executor.submit<SpotRecordPhotoVariantBackfillResult> { backfill.backfill(50) }
+            val backfillFuture = executor.submit<SpotRecordPhotoBackfillResult> { backfill.backfill(50) }
             check(uploading.await(5, TimeUnit.SECONDS))
             val reorderFuture = executor.submit {
                 reorderStarted.countDown()
@@ -253,7 +254,7 @@ class SpotRecordPhotoBackfillIntegrationTest : IntegrationTestSupport() {
             .thenReturn(
                 SpotRecordPhotoPolicy.VARIANTS
                     .filterNot { it.name == SpotRecordPhotoPolicy.MAIN_VARIANT }
-                    .map { ResizedImage(it, bytes) },
+                    .map { ResizedImage(it, bytes, ImageSize(1200, 1600)) },
             )
     }
 

@@ -82,6 +82,32 @@ class ImageResizerTest {
     }
 
     @Test
+    fun `결과마다 실제로 저장한 이미지의 가로·세로를 함께 준다`() {
+        val jpeg = ImageVariant(name = "main", width = 1600, height = 1600, mode = ResizeMode.FIT, format = ImageFormat.JPEG)
+
+        val result = resizer.resize(png(1200, 3200), listOf(jpeg, webp(width = 860, height = 1720)))
+
+        result.forEach { resized ->
+            val decoded = decode(resized)
+            assertThat(resized.imageSize).isEqualTo(ImageSize(decoded.width, decoded.height))
+        }
+        assertThat(result.first().imageSize).isEqualTo(ImageSize(600, 1600))
+    }
+
+    @Test
+    fun `헤더만 읽어 가로·세로를 알려 준다`() {
+        assertThat(resizer.sizeOf(png(1600, 1200))).isEqualTo(ImageSize(1600, 1200))
+    }
+
+    @Test
+    fun `이미지가 아니면 크기를 읽지 못하고 형식 오류로 거부한다`() {
+        assertThatThrownBy { resizer.sizeOf(byteArrayOf(1, 2, 3)) }
+            .isInstanceOf(ImageException::class.java)
+            .extracting("errorCode")
+            .isEqualTo(ErrorCode.INVALID_IMAGE_FORMAT)
+    }
+
+    @Test
     fun `CROP 에서는 upscale 을 끌 수 없다`() {
         assertThatThrownBy {
             ImageVariant(name = "thumbnail", width = 256, height = 256, mode = ResizeMode.CROP, upscale = false)

@@ -1,7 +1,6 @@
 package com.peakda.server.domain.spot.application
 
-/** [SpotRecordPhotoVariantBackfillService.backfill] 한 번의 실행 결과. */
-data class SpotRecordPhotoVariantBackfillResult(
+data class SpotRecordPhotoBackfillResult(
     val scanned: Int,
     val updated: Int,
     val failed: Int,

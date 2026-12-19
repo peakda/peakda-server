@@ -20,4 +20,8 @@ class SpotRecordPhotoUpload(
     val evidence: String,
     @Column(name = "available", nullable = false)
     var available: Boolean = true,
+    @Column(name = "width")
+    var width: Int? = null,
+    @Column(name = "height")
+    var height: Int? = null,
 )

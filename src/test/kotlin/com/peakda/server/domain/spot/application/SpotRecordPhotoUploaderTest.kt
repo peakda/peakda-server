@@ -2,6 +2,7 @@ package com.peakda.server.domain.spot.application
 
 import com.peakda.server.common.exception.ErrorCode
 import com.peakda.server.common.image.ImageResizer
+import com.peakda.server.common.image.ImageSize
 import com.peakda.server.common.image.ResizedImage
 import com.peakda.server.common.storage.ObjectKeyUrlResolver
 import com.peakda.server.common.storage.ObjectStorage
@@ -27,7 +28,7 @@ class SpotRecordPhotoUploaderTest {
     @Test
     fun `업로드 완료 후 인증 사용자와 실제 variant를 등록하고 기존 key 응답을 반환한다`() {
         `when`(resizer.resize(bytes, SpotRecordPhotoPolicy.VARIANTS)).thenReturn(
-            SpotRecordPhotoPolicy.VARIANTS.map { ResizedImage(it, bytes) },
+            SpotRecordPhotoPolicy.VARIANTS.map { ResizedImage(it, bytes, ImageSize(it.width, it.height * 3 / 4)) },
         )
         `when`(urls.resolveKey(anyString())).thenReturn("https://cdn.example/photo")
 
@@ -41,6 +42,8 @@ class SpotRecordPhotoUploaderTest {
         assertThat(captured.value.variantNames).isEqualTo("thumbnail,medium,main")
         assertThat(captured.value.evidence).isEqualTo("SERVER_UPLOAD")
         assertThat(captured.value.available).isTrue()
+        assertThat(captured.value.width).isEqualTo(1600)
+        assertThat(captured.value.height).isEqualTo(1200)
         assertThat(response.previewUrl).isEqualTo("https://cdn.example/photo")
         val order = inOrder(storage, uploads)
         SpotRecordPhotoPolicy.VARIANTS.forEach {
@@ -52,7 +55,7 @@ class SpotRecordPhotoUploaderTest {
     @Test
     fun `일부 variant 업로드가 실패하면 사용 가능한 업로드로 등록하지 않는다`() {
         `when`(resizer.resize(bytes, SpotRecordPhotoPolicy.VARIANTS)).thenReturn(
-            SpotRecordPhotoPolicy.VARIANTS.map { ResizedImage(it, bytes) },
+            SpotRecordPhotoPolicy.VARIANTS.map { ResizedImage(it, bytes, ImageSize(it.width, it.height * 3 / 4)) },
         )
         `when`(storage.upload(anyString(), any(ByteArray::class.java) ?: byteArrayOf(), anyString()))
             .thenThrow(StorageException(ErrorCode.STORAGE_UPLOAD_FAILED))
