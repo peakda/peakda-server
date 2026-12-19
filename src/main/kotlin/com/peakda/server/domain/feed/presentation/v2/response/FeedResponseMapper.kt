@@ -4,6 +4,8 @@ import com.peakda.server.domain.feed.application.ReactionOverview
 import com.peakda.server.domain.feed.application.ReactionPage
 import com.peakda.server.domain.feed.application.ReactionState
 import com.peakda.server.domain.feed.application.ReactionTally
+import com.peakda.server.domain.spot.application.PhotoView
+import com.peakda.server.domain.spot.application.PlantView
 import com.peakda.server.domain.spot.application.SpotRecordView
 
 fun ReactionTally.toResponse() = ReactionItemResponse(key, emoji, count, reactedByMe)
@@ -19,8 +21,8 @@ fun SpotRecordView.toFeedRecordResponse(reactions: ReactionOverview, following: 
     bloomStage = bloomStage,
     memo = memo,
     contentLink = contentLink?.let { FeedRecordResponse.ContentLink(it.url, it.platform) },
-    plants = plants.map { FeedRecordResponse.PlantSummary(it.id, it.name) },
-    photos = photos.map { FeedRecordResponse.PhotoEntry(it.objectKey, it.url, it.sortOrder, it.variants) },
+    plants = plants.map { it.toFeedPlantSummary() },
+    photos = photos.map { it.toFeedPhotoEntry() },
     status = status,
     publishedAt = publishedAt,
     createdAt = createdAt,
@@ -32,7 +34,7 @@ fun SpotRecordView.toFeedRecordSummaryResponse(
     reactions: ReactionOverview,
     following: Boolean = false,
 ): FeedRecordSummaryResponse {
-    val photoEntries = photos.map { FeedRecordResponse.PhotoEntry(it.objectKey, it.url, it.sortOrder, it.variants) }
+    val photoEntries = photos.map { it.toFeedPhotoEntry() }
     return FeedRecordSummaryResponse(
         id = id,
         spotId = spot.id,
@@ -42,7 +44,7 @@ fun SpotRecordView.toFeedRecordSummaryResponse(
         bloomStage = bloomStage,
         memo = memo,
         contentLink = contentLink?.let { FeedRecordResponse.ContentLink(it.url, it.platform) },
-        plants = plants.map { FeedRecordResponse.PlantSummary(it.id, it.name) },
+        plants = plants.map { it.toFeedPlantSummary() },
         coverPhoto = photoEntries.firstOrNull(),
         photos = photoEntries,
         status = status,
@@ -52,3 +54,7 @@ fun SpotRecordView.toFeedRecordSummaryResponse(
         reactions = reactions.toResponse(),
     )
 }
+
+private fun PlantView.toFeedPlantSummary() = FeedRecordResponse.PlantSummary(id, name, collectionFlower, flowerKey)
+
+private fun PhotoView.toFeedPhotoEntry() = FeedRecordResponse.PhotoEntry(objectKey, url, sortOrder, variants, width, height)

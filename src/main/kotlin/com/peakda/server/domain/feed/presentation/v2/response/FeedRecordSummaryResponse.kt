@@ -34,7 +34,8 @@ data class FeedRecordSummaryResponse(
             "\"url\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/main.jpg\",\"sortOrder\":1," +
             "\"variants\":{\"thumbnail\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/thumbnail.jpg\"," +
             "\"medium\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/medium.jpg\"," +
-            "\"main\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/main.jpg\"}}]",
+            "\"main\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/main.jpg\"}," +
+            "\"width\":1200,\"height\":1600}]",
     )
     val photos: List<FeedRecordResponse.PhotoEntry> = emptyList(),
     @field:Schema(description = "기록 상태", example = "PUBLISHED")

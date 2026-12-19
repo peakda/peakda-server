@@ -77,10 +77,16 @@ class SpotRecordResponseAssembler(
             bloomStage = record.bloomStage,
             memo = record.memo,
             contentLink = record.contentLinkUrl?.let { url -> record.contentLinkPlatform?.let { ContentLinkView(url, it) } },
-            plants = plants.map { PlantView(requireNotNull(it.id), it.name) },
+            plants = plants.map { PlantView(requireNotNull(it.id), it.name, it.collectionFlower, it.resolvedFlowerKey) },
             photos = photos.map { photo ->
-                PhotoView(photo.objectKey, spotRecordPhotoUrlResolver.mainUrl(photo.objectKey), photo.sortOrder,
-                    spotRecordPhotoUrlResolver.variantUrls(photo.objectKey, photo.variantNames))
+                PhotoView(
+                    objectKey = photo.objectKey,
+                    url = spotRecordPhotoUrlResolver.mainUrl(photo.objectKey),
+                    sortOrder = photo.sortOrder,
+                    variants = spotRecordPhotoUrlResolver.variantUrls(photo.objectKey, photo.variantNames),
+                    width = photo.width,
+                    height = photo.height,
+                )
             },
             status = record.status,
             publishedAt = record.publishedAt,
