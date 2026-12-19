@@ -66,6 +66,7 @@ class SpotRecordVisibilityIntegrationTest : IntegrationTestSupport() {
     @Autowired lateinit var reportAdmin: ReportAdminService
     @Autowired lateinit var uploader: SpotRecordPhotoUploader
     @Autowired lateinit var backfill: SpotRecordPhotoVariantBackfillService
+    @Autowired lateinit var sizeBackfill: SpotRecordPhotoSizeBackfillService
     @Autowired lateinit var transactions: TransactionTemplate
     @Autowired lateinit var mapper: ObjectMapper
     private lateinit var mvc: MockMvc
@@ -79,7 +80,7 @@ class SpotRecordVisibilityIntegrationTest : IntegrationTestSupport() {
         owner = users.saveAndFlush(User(OAuth2LoginType.KAKAO, "visibility-owner", "숨김검증"))
         viewerId = requireNotNull(owner.id)
         spotId = requireNotNull(spots.saveAndFlush(Spot(SpotType.LOCAL, name = "숨김 테스트", latitude = 37.0, longitude = 127.0)).id)
-        mvc = MockMvcBuilders.standaloneSetup(SpotRecordController(uploader, service), SpotRecordAdminController(admin, backfill))
+        mvc = MockMvcBuilders.standaloneSetup(SpotRecordController(uploader, service), SpotRecordAdminController(admin, backfill, sizeBackfill))
             .setControllerAdvice(GlobalExceptionHandler())
             .setMessageConverters(MappingJackson2HttpMessageConverter(mapper))
             .setCustomArgumentResolvers(object : HandlerMethodArgumentResolver {

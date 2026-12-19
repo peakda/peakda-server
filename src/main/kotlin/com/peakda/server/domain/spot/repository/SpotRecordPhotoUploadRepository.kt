@@ -32,4 +32,8 @@ interface SpotRecordPhotoUploadRepository : JpaRepository<SpotRecordPhotoUpload,
         nativeQuery = true,
     )
     fun registerLegacyIfAbsent(key: String, ownerId: Long, variantNames: String): Int
+
+    @Modifying
+    @Query("update SpotRecordPhotoUpload u set u.width = :width, u.height = :height where u.objectKey = :key and u.width is null")
+    fun updateSizeByObjectKey(@Param("key") key: String, @Param("width") width: Int, @Param("height") height: Int): Int
 }

@@ -130,7 +130,7 @@ class AdminDetailApiContractTest : IntegrationTestSupport() {
         val expected = """
             {"id":$plant,"name":"응답검증식물-$suffix","sortOrder":3,"status":"ACTIVE",
              "suggestedByUserId":${admin.id},"suggestedByNickname":"관$suffix","approvedAt":null,
-             "bloomCategory":null,"collectionFlower":"TULIP","seasons":["SPRING","AUTUMN_WINTER"],"createdAt":"$AT","updatedAt":"$AT"}
+             "bloomCategory":null,"collectionFlower":"TULIP","flowerKey":null,"seasons":["SPRING","AUTUMN_WINTER"],"createdAt":"$AT","updatedAt":"$AT"}
         """
         assertJson(updated, expected)
 

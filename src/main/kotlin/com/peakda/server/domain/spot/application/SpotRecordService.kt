@@ -218,8 +218,8 @@ class SpotRecordService(
 
     private fun replacePhotos(recordId: Long, userId: Long, photoKeys: List<String>) {
         val existing = spotRecordPhotoRepository.findBySpotRecordIdOrderBySortOrderAsc(recordId)
-        val existingVariantNames = existing.associate { it.objectKey to it.variantNames }
-        val existingKeys = existingVariantNames.keys
+        val existingByKey = existing.associateBy { it.objectKey }
+        val existingKeys = existingByKey.keys
         val nextKeys = photoKeys.toList()
         val nextKeySet = nextKeys.toSet()
         val orphanedKeys = existingKeys - nextKeySet
@@ -228,13 +228,19 @@ class SpotRecordService(
         spotRecordPhotoRepository.deleteBySpotRecordId(recordId)
         spotRecordPhotoRepository.flush()
         nextKeys.forEachIndexed { index, key ->
+            val upload = locked[key]
+            val previous = existingByKey[key]
+            val sized = upload?.takeIf { it.width != null }?.let { it.width to it.height }
+                ?: previous?.let { it.width to it.height }
             spotRecordPhotoRepository.save(
                 SpotRecordPhoto(
                     spotRecordId = recordId,
                     objectKey = key,
                     sortOrder = index + 1,
                     // 잠금을 기다리는 동안 backfill된 목록을 덮어쓰지 않는다. 미등록 legacy만 기존 값을 유지한다.
-                    variantNames = locked[key]?.variantNames ?: existingVariantNames[key],
+                    variantNames = upload?.variantNames ?: previous?.variantNames,
+                    width = sized?.first,
+                    height = sized?.second,
                 )
             )
         }

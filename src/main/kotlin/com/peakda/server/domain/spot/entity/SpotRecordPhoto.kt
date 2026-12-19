@@ -37,6 +37,12 @@ class SpotRecordPhoto(
      */
     @Column(name = "variant_names", columnDefinition = "TEXT")
     var variantNames: String? = null,
+
+    @Column(name = "width")
+    var width: Int? = null,
+
+    @Column(name = "height")
+    var height: Int? = null,
 ) : BaseTimeEntity() {
 
     @Id

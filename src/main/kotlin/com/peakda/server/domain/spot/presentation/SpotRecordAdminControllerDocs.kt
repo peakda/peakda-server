@@ -60,4 +60,23 @@ interface SpotRecordAdminControllerDocs {
         @Parameter(description = "한 번에 처리할 사진 수 (1~200)", example = "50")
         @RequestParam(name = "batchSize", required = false, defaultValue = "50") batchSize: Int,
     ): ResponseEntity<ApiResponse<SpotRecordPhotoBackfillResponse>>
+
+    @Operation(
+        summary = "기록 사진 가로·세로 크기 백필",
+        description = "크기를 저장하기 전에 올라온 사진의 main 이미지를 내려받아 헤더에서 가로·세로를 읽어 채운다. " +
+            "한 번에 batchSize 장씩 처리하므로 응답의 remaining 이 0 이 될 때까지 반복 호출한다. " +
+            "읽지 못한 사진은 다음 호출에서 먼저 다시 시도하므로, updated 가 0 이고 failed 가 batchSize 와 같으면 " +
+            "원본이 없는 사진이 남은 것이라 서버 로그의 key 를 확인해 정리해야 한다.",
+        security = [SecurityRequirement(name = "accessTokenCookie")],
+    )
+    @ApiErrorResponses(
+        ErrorCode.INVALID_REQUEST,
+        ErrorCode.UNAUTHORIZED,
+        ErrorCode.FORBIDDEN,
+    )
+    @PostMapping("/photos/backfill-sizes")
+    fun backfillPhotoSizes(
+        @Parameter(description = "한 번에 처리할 사진 수 (1~200)", example = "50")
+        @RequestParam(name = "batchSize", required = false, defaultValue = "50") batchSize: Int,
+    ): ResponseEntity<ApiResponse<SpotRecordPhotoBackfillResponse>>
 }

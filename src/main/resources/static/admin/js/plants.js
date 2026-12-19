@@ -55,6 +55,32 @@ const COLLECTION_FLOWERS = [
   ["CHRISTMAS_TREE", "트리 명소"],
 ];
 
+// 도감에 없어 도감 항목으로 색을 정할 수 없는 꽃. 서버 FlowerKey 의 도감 밖 항목과 같다.
+const OTHER_FLOWER_KEYS = [
+  ["DOUBLE_CHERRY", "겹벚꽃"],
+  ["MAGNOLIA", "목련"],
+  ["LAVENDER", "라벤더"],
+  ["IRIS", "붓꽃"],
+  ["ROSE", "장미"],
+  ["PEONY", "작약꽃"],
+  ["DAISY", "데이지"],
+  ["ICE_PLANT", "송엽국"],
+  ["PURPLETOP_VERVAIN", "버들마편초"],
+  ["TRUMPET_CREEPER", "능소화"],
+  ["CRAPE_MYRTLE", "배롱나무"],
+  ["MARIGOLD", "메리골드"],
+  ["SULFUR_COSMOS", "황화코스모스"],
+  ["TATARIAN_ASTER", "개미취"],
+  ["KOCHIA", "댑싸리"],
+  ["RICE", "벼"],
+  ["COTTON", "목화"],
+  ["REED", "갈대"],
+  ["PAMPAS_GRASS", "팜파스"],
+  ["METASEQUOIA", "메타세콰이아"],
+  ["SNOW_FLOWER", "눈꽃"],
+];
+const FLOWER_KEY_LABELS = Object.fromEntries([...COLLECTION_FLOWERS, ...OTHER_FLOWER_KEYS]);
+
 const state = {
   status: "ACTIVE",
   page: 0,
@@ -130,7 +156,7 @@ async function loadPlants() {
 
 function renderRows(items) {
   if (!items.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="empty-cell">검수할 식물 제안이 없습니다.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="empty-cell">검수할 식물 제안이 없습니다.</td></tr>`;
     return;
   }
   tbody.innerHTML = items.map((item) => `
@@ -161,6 +187,13 @@ function renderRows(items) {
           ${COLLECTION_FLOWERS.map(([value, label]) => `<option value="${value}" ${item.collectionFlower === value ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}
         </select>
       </td>
+      <td>
+        <label class="sr-only" for="plant-flower-key-${escapeHtml(String(item.id))}">꽃 색</label>
+        <select id="plant-flower-key-${escapeHtml(String(item.id))}" form="plant-form-${escapeHtml(String(item.id))}" name="flowerKey">
+          <option value="">도감 항목 따름</option>
+          ${renderFlowerKeyOptions(item.flowerKey)}
+        </select>
+      </td>
       <td>${escapeHtml(item.suggestedByNickname || "-")}</td>
       <td>${labelBadge(STATUS_LABELS[item.status] || item.status, item.status)}</td>
       <td>
@@ -171,6 +204,17 @@ function renderRows(items) {
       </td>
     </tr>
   `).join("");
+}
+
+function renderFlowerKeyOptions(selected) {
+  const options = [...OTHER_FLOWER_KEYS];
+  // API로 도감 19종 키가 직접 지정된 식물도 선택값을 잃지 않게 보여 준다.
+  if (selected && !options.some(([value]) => value === selected)) {
+    options.unshift([selected, FLOWER_KEY_LABELS[selected] || selected]);
+  }
+  return options
+    .map(([value, label]) => `<option value="${value}" ${selected === value ? "selected" : ""}>${escapeHtml(label)}</option>`)
+    .join("");
 }
 
 function renderSeasonChecks(item) {
@@ -204,6 +248,8 @@ function buildPlantBody(form, status) {
     clearBloomCategory: !formData.get("bloomCategory"),
     collectionFlower: formData.get("collectionFlower") || null,
     clearCollectionFlower: !formData.get("collectionFlower"),
+    flowerKey: formData.get("flowerKey") || null,
+    clearFlowerKey: !formData.get("flowerKey"),
     seasons: formData.getAll("seasons"),
   };
 }
