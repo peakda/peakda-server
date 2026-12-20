@@ -76,7 +76,9 @@ class SpotRecordResponseAssembler(
             visitedDate = record.visitedDate,
             bloomStage = record.bloomStage,
             memo = record.memo,
-            contentLink = record.contentLinkUrl?.let { url -> record.contentLinkPlatform?.let { ContentLinkView(url, it) } },
+            contentLink = record.contentLinkUrl?.let { url ->
+                record.contentLinkPlatform?.let { ContentLinkView(url, it, record.contentLinkType) }
+            },
             plants = plants.map { PlantView(requireNotNull(it.id), it.name, it.collectionFlower, it.resolvedFlowerKey) },
             photos = photos.map { photo ->
                 PhotoView(
@@ -96,6 +98,11 @@ class SpotRecordResponseAssembler(
                 counts = legacy.counts,
                 myReactions = legacy.myReactions,
             ),
+            affiliateLink = record.affiliateLinkUrl?.let { url ->
+                val platform = record.affiliateLinkPlatform ?: return@let null
+                val productName = record.affiliateProductName ?: return@let null
+                AffiliateLinkView(url, platform, productName)
+            },
         )
     }
 

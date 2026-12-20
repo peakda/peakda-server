@@ -24,6 +24,8 @@ data class FeedRecordSummaryResponse(
     val memo: String?,
     @field:Schema(description = "관련 콘텐츠 링크 (없으면 null)")
     val contentLink: FeedRecordResponse.ContentLink? = null,
+    @field:Schema(description = "제휴 상품 링크 (없으면 null)")
+    val affiliateLink: FeedRecordResponse.AffiliateLink? = null,
     @field:Schema(description = "기록된 식물")
     val plants: List<FeedRecordResponse.PlantSummary>,
     @field:Schema(description = "대표(첫 번째) 사진 — 없으면 null")

@@ -1,10 +1,13 @@
 package com.peakda.server.domain.spot.application
 
+import com.peakda.server.domain.spot.entity.AffiliateLinkPlatform
 import com.peakda.server.domain.spot.entity.ContentLinkPlatform
+import com.peakda.server.domain.spot.entity.ContentLinkType
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotRecord
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
+import com.peakda.server.domain.spot.exception.SpotRecordInvalidAffiliateLinkException
 import com.peakda.server.domain.spot.exception.SpotRecordInvalidContentLinkException
 import com.peakda.server.domain.spot.exception.SpotRecordInvalidStatusException
 import com.peakda.server.domain.spot.entity.BloomStage
@@ -157,6 +160,49 @@ class SpotRecordServiceTest {
         service.update(updateCommand(contentLinkUrl = ""))
         assertThat(record.contentLinkUrl).isNull()
         assertThat(record.contentLinkPlatform).isNull()
+    }
+
+    @Test
+    fun `기록 생성과 수정에서 광고·협찬 표시와 제휴 상품 링크를 저장하고 판매처를 분류한다`() {
+        val draft = record(1L, OWNER_ID, SpotRecordStatus.DRAFT)
+        val spotInput = spotInput()
+        `when`(spotService.findOrCreate(spotInput)).thenReturn(spot(100L))
+        `when`(spotRecordRepository.findByUserIdAndStatusForUpdate(OWNER_ID, SpotRecordStatus.DRAFT)).thenReturn(draft)
+        `when`(spotRecordRepository.findByIdForUpdate(1L)).thenReturn(draft)
+        `when`(responseAssembler.assemble(draft, OWNER_ID)).thenReturn(response(1L))
+
+        service.create(
+            createCommand(spotInput, contentLinkUrl = "https://youtu.be/x").copy(
+                contentLinkType = ContentLinkType.SPONSORED,
+                affiliateLinkUrl = "smartstore.naver.com/shop/products/1",
+                affiliateProductName = "캠핑 의자",
+            ),
+        )
+
+        assertThat(draft.contentLinkType).isEqualTo(ContentLinkType.SPONSORED)
+        assertThat(draft.affiliateLinkUrl).isEqualTo("https://smartstore.naver.com/shop/products/1")
+        assertThat(draft.affiliateLinkPlatform).isEqualTo(AffiliateLinkPlatform.NAVER_SHOPPING)
+        assertThat(draft.affiliateProductName).isEqualTo("캠핑 의자")
+
+        service.update(updateCommand(contentLinkUrl = null).copy(affiliateLinkUrl = "https://link.coupang.com/a/abc"))
+        assertThat(draft.affiliateLinkPlatform).isEqualTo(AffiliateLinkPlatform.COUPANG)
+        assertThat(draft.affiliateProductName).isEqualTo("캠핑 의자")
+        assertThat(draft.contentLinkType).isEqualTo(ContentLinkType.SPONSORED)
+
+        service.update(updateCommand(contentLinkUrl = "").copy(affiliateLinkUrl = ""))
+        assertThat(draft.contentLinkUrl).isNull()
+        assertThat(draft.contentLinkType).isNull()
+        assertThat(draft.affiliateLinkUrl).isNull()
+        assertThat(draft.affiliateLinkPlatform).isNull()
+        assertThat(draft.affiliateProductName).isNull()
+    }
+
+    @Test
+    fun `상품명 없는 제휴 상품 링크로 생성하면 스팟을 만들기 전에 거절한다`() {
+        assertThatThrownBy {
+            service.create(createCommand(spotInput(), contentLinkUrl = null).copy(affiliateLinkUrl = "https://coupa.ng/abc"))
+        }.isInstanceOf(SpotRecordInvalidAffiliateLinkException::class.java)
+        org.mockito.Mockito.verifyNoInteractions(spotService, spotRecordRepository)
     }
 
     @Test
