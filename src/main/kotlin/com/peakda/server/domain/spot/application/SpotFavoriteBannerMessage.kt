@@ -7,7 +7,7 @@ object SpotFavoriteBannerMessage {
 
     fun currentPeak(spotName: String): String = "지금 $spotName${subjectMarker(spotName)} 절정이에요"
 
-    fun imminent(spotName: String): String = "$spotName${subjectMarker(spotName)} 곧 만개해요"
+    fun imminent(spotName: String): String = "$spotName${subjectMarker(spotName)} 곧 절정이에요"
 
     private fun subjectMarker(spotName: String): String {
         val last = spotName.lastOrNull() ?: return "가"
