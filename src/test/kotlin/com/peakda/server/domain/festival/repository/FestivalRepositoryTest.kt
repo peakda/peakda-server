@@ -275,7 +275,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `홍보 명소 조회는 시작 전과 종료 당일을 포함하고 종류 좌표 영역 종료 기준으로 제한한다`() {
+    fun `홍보 명소 조회는 시작 전과 종료 당일을 포함하고 종류 좌표 영역 종료 기준으로 제한하되 일출은 기간과 관계없이 넣는다`() {
         val today = LocalDate.of(2026, 11, 25)
         fun placed(name: String, start: LocalDate?, end: LocalDate?, kind: FestivalKind = FestivalKind.TREE) =
             festival(name, start, end, kind).placedAt(35.15, 128.66)
@@ -285,12 +285,13 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             placed("종료 당일 일출", today.minusDays(10), today, FestivalKind.SUNRISE),
             placed("종료일 없는 오늘 트리", today, null),
             placed("종료일 없는 예정 일출", today.plusDays(10), null, FestivalKind.SUNRISE),
+            placed("종료한 일출", today.minusDays(10), today.minusDays(1), FestivalKind.SUNRISE),
+            placed("종료일 없는 지난 일출", today.minusDays(30), null, FestivalKind.SUNRISE),
             placed("남서 경계", today, today).placedAt(35.0, 128.5),
             placed("북동 경계", today, today).placedAt(35.3, 128.8),
         )
         val excluded = listOf(
             placed("종료한 트리", today.minusDays(10), today.minusDays(1)),
-            placed("종료한 일출", today.minusDays(10), today.minusDays(1), FestivalKind.SUNRISE),
             placed("종료일 없는 지난 트리", today.minusDays(1), null),
             placed("일반 축제", today, today, FestivalKind.FESTIVAL),
             placed("날짜 미상", null, null),
@@ -308,32 +309,8 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             kinds = listOf(FestivalKind.TREE, FestivalKind.SUNRISE),
             minLat = 35.0, maxLat = 35.3, minLng = 128.5, maxLng = 128.8,
             from = today,
+            openEndedKinds = listOf(FestivalKind.SUNRISE),
         )
-
-        assertThat(result.map { it.name }).containsExactlyElementsOf(included.map { it.name })
-    }
-
-    @Test
-    fun `좌표 있는 명소 조회는 종류와 종료 기준일로 거르고 좌표가 없으면 뺀다`() {
-        val today = LocalDate.of(2026, 12, 20)
-        fun sunrise(name: String, start: LocalDate?, end: LocalDate?, kind: FestivalKind = FestivalKind.SUNRISE) =
-            festival(name, start, end, kind).placedAt(37.69, 129.03)
-        val included = listOf(
-            sunrise("새해 일출", LocalDate.of(2026, 12, 31), LocalDate.of(2027, 1, 1)),
-            sunrise("종료 당일 일출", today.minusDays(3), today),
-            sunrise("종료일 없는 예정 일출", today.plusDays(5), null),
-        )
-        val excluded = listOf(
-            sunrise("종료한 일출", today.minusDays(10), today.minusDays(1)),
-            sunrise("트리", today, today.plusDays(10), FestivalKind.TREE),
-            sunrise("날짜 미상 일출", null, null),
-            sunrise("위도 없는 일출", today, today.plusDays(10)).apply { latitude = null },
-            sunrise("경도 없는 일출", today, today.plusDays(10)).apply { longitude = null },
-        )
-        repository.saveAllAndFlush(included + excluded)
-        entityManager.clear()
-
-        val result = repository.findLocatedEndingOnOrAfter(FestivalKind.SUNRISE, today)
 
         assertThat(result.map { it.name }).containsExactlyElementsOf(included.map { it.name })
     }

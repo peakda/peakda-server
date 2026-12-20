@@ -190,14 +190,17 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         @Param("to") to: LocalDate,
     ): List<Festival>
 
-    /** 좌표 범위 안에서 종료 기준일이 [from] 이후인 [kinds] 명소. 종료일이 없으면 시작일을 기준으로 한다. */
+    /**
+     * 좌표 범위 안에서 종료 기준일이 [from] 이후인 [kinds] 명소. 종료일이 없으면 시작일을 기준으로 한다.
+     * [openEndedKinds] 종류는 날짜와 관계없이 넣는다.
+     */
     @Query(
         """
             SELECT f FROM Festival f
             WHERE f.kind IN :kinds
               AND f.latitude BETWEEN :minLat AND :maxLat
               AND f.longitude BETWEEN :minLng AND :maxLng
-              AND COALESCE(f.endsOn, f.startsOn) >= :from
+              AND (f.kind IN :openEndedKinds OR COALESCE(f.endsOn, f.startsOn) >= :from)
             ORDER BY f.id ASC
         """,
     )
@@ -208,22 +211,7 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         @Param("minLng") minLng: Double,
         @Param("maxLng") maxLng: Double,
         @Param("from") from: LocalDate,
-    ): List<Festival>
-
-    /** 좌표가 있고 종료 기준일이 [from] 이후인 [kind] 명소. 종료일이 없으면 시작일을 기준으로 한다. */
-    @Query(
-        """
-            SELECT f FROM Festival f
-            WHERE f.kind = :kind
-              AND f.latitude IS NOT NULL
-              AND f.longitude IS NOT NULL
-              AND COALESCE(f.endsOn, f.startsOn) >= :from
-            ORDER BY f.id ASC
-        """,
-    )
-    fun findLocatedEndingOnOrAfter(
-        @Param("kind") kind: FestivalKind,
-        @Param("from") from: LocalDate,
+        @Param("openEndedKinds") openEndedKinds: Collection<FestivalKind>,
     ): List<Festival>
 
     /**

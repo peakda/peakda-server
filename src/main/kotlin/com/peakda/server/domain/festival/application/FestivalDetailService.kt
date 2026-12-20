@@ -40,9 +40,11 @@ class FestivalDetailService(
             ?: emptyList()
         // 트리·일출 명소는 꽃 타이밍 대상이 아니므로 이름에 꽃 이름이 들어 있어도 꽃 카테고리를 붙이지 않는다.
         val category = if (festival.kind == FestivalKind.FESTIVAL) BloomCategory.ofFestivalName(festival.name) else null
-        val startsOn = festival.startsOn
-        val effectiveEndsOn = FestivalPhaseResolver.effectiveEndsOn(startsOn, festival.endsOn)
-        val phase = FestivalPhaseResolver.resolve(startsOn, festival.endsOn, today, properties.endingSoonDays)
+        val openEnded = festival.kind in FestivalKind.OPEN_ENDED
+        val startsOn = festival.startsOn.takeUnless { openEnded }
+        val endsOn = festival.endsOn.takeUnless { openEnded }
+        val effectiveEndsOn = FestivalPhaseResolver.effectiveEndsOn(startsOn, endsOn)
+        val phase = FestivalPhaseResolver.resolve(startsOn, endsOn, today, properties.endingSoonDays)
 
         return FestivalDetailResponse(
             festivalId = requireNotNull(festival.id),
@@ -56,7 +58,7 @@ class FestivalDetailService(
             category = category,
             displayName = category?.displayName,
             startsOn = startsOn,
-            endsOn = festival.endsOn,
+            endsOn = endsOn,
             durationDays = if (startsOn == null || effectiveEndsOn == null) {
                 null
             } else {

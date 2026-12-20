@@ -14,5 +14,8 @@ enum class FestivalKind {
 
     companion object {
         val LANDMARKS: List<FestivalKind> = listOf(TREE, SUNRISE)
+
+        // 일출 명소는 기간 없이 1년 내내 보여 준다.
+        val OPEN_ENDED: List<FestivalKind> = listOf(SUNRISE)
     }
 }
