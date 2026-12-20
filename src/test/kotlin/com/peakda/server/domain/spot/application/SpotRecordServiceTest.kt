@@ -25,6 +25,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.test.util.ReflectionTestUtils
 import java.time.Instant
 import java.util.Optional
@@ -38,6 +39,7 @@ class SpotRecordServiceTest {
     private val spotService = mock(SpotService::class.java)
     private val photoAccess = mock(SpotRecordPhotoAccessService::class.java)
     private val responseAssembler = mock(SpotRecordResponseAssembler::class.java)
+    private val eventPublisher = mock(ApplicationEventPublisher::class.java)
 
     private val service = SpotRecordService(
         spotRecordRepository,
@@ -47,6 +49,7 @@ class SpotRecordServiceTest {
         spotService,
         photoAccess,
         responseAssembler,
+        eventPublisher,
     )
 
     @Test
@@ -111,6 +114,7 @@ class SpotRecordServiceTest {
 
         assertThat(draft.contentLinkUrl).isEqualTo("https://instagram.com/p/C5y7abc")
         assertThat(draft.contentLinkPlatform).isEqualTo(ContentLinkPlatform.INSTAGRAM)
+        org.mockito.Mockito.verifyNoInteractions(eventPublisher)
     }
 
     @Test
@@ -226,6 +230,31 @@ class SpotRecordServiceTest {
     }
 
     @Test
+    fun `게시 상태로 생성하면 커밋 뒤 알림을 위한 게시 이벤트를 낸다`() {
+        val draft = record(1L, OWNER_ID, SpotRecordStatus.DRAFT)
+        val spotInput = spotInput()
+        val visitedDate = java.time.LocalDate.of(2026, 4, 1)
+        `when`(spotService.findOrCreate(spotInput)).thenReturn(spot(100L))
+        `when`(spotRecordRepository.findByUserIdAndStatusForUpdate(OWNER_ID, SpotRecordStatus.DRAFT)).thenReturn(draft)
+        `when`(plantRepository.findAllById(setOf(10L)))
+            .thenReturn(listOf(com.peakda.server.domain.spot.entity.Plant("벚꽃", status = com.peakda.server.domain.spot.entity.PlantStatus.ACTIVE)))
+        `when`(photoAccess.lockForChange(OWNER_ID, emptySet(), setOf("photo.jpg"))).thenReturn(emptyMap())
+        `when`(responseAssembler.assemble(draft, OWNER_ID)).thenReturn(response(1L))
+
+        service.create(
+            createCommand(spotInput, null).copy(
+                visitedDate = visitedDate,
+                bloomStage = BloomStage.PEAK,
+                plantIds = listOf(10L),
+                photoKeys = listOf("photo.jpg"),
+                status = SpotRecordStatus.PUBLISHED,
+            ),
+        )
+
+        org.mockito.Mockito.verify(eventPublisher).publishEvent(SpotRecordPublishedEvent(1L, OWNER_ID, visitedDate, listOf(10L)))
+    }
+
+    @Test
     fun `준비된 초안은 게시하고 게시 재요청은 최초 게시 시각과 응답을 유지한다`() {
         val record = record(1L, OWNER_ID, SpotRecordStatus.DRAFT).apply {
             visitedDate = java.time.LocalDate.of(2026, 11, 1)
@@ -246,6 +275,8 @@ class SpotRecordServiceTest {
         org.mockito.Mockito.verify(spotRecordPlantRepository).findByIdSpotRecordId(1L)
         org.mockito.Mockito.verify(spotRecordPhotoRepository).findBySpotRecordIdOrderBySortOrderAsc(1L)
         org.mockito.Mockito.verifyNoInteractions(photoAccess)
+        org.mockito.Mockito.verify(eventPublisher)
+            .publishEvent(SpotRecordPublishedEvent(1L, OWNER_ID, java.time.LocalDate.of(2026, 11, 1), listOf(10L)))
     }
 
     private fun spotInput() = SpotResolveInput(
