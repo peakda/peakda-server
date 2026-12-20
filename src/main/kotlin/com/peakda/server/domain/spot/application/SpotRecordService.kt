@@ -20,6 +20,7 @@ import com.peakda.server.domain.spot.repository.PlantRepository
 import com.peakda.server.domain.spot.repository.SpotRecordPhotoRepository
 import com.peakda.server.domain.spot.repository.SpotRecordPlantRepository
 import com.peakda.server.domain.spot.repository.SpotRecordRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -35,6 +36,7 @@ class SpotRecordService(
     private val spotService: SpotService,
     private val photoAccess: SpotRecordPhotoAccessService,
     private val responseAssembler: SpotRecordResponseAssembler,
+    private val eventPublisher: ApplicationEventPublisher,
 ) {
 
     fun create(command: CreateSpotRecordCommand): SpotRecordResponse {
@@ -82,6 +84,7 @@ class SpotRecordService(
         val recordId = requireNotNull(record.id)
         replacePlants(recordId, command.plantIds)
         replacePhotos(recordId, command.userId, command.photoKeys)
+        if (record.status == SpotRecordStatus.PUBLISHED) publishEvent(record, command.plantIds)
         return responseAssembler.assemble(record, command.userId)
     }
 
@@ -119,6 +122,7 @@ class SpotRecordService(
         )
         record.status = SpotRecordStatus.PUBLISHED
         record.publishedAt = Instant.now()
+        publishEvent(record, plantIds)
         return responseAssembler.assemble(record, userId)
     }
 
@@ -171,6 +175,12 @@ class SpotRecordService(
         val page = spotRecordRepository.findByUserIdAndStatusOrderByCreatedAtDesc(userId, status, pageable)
         val summariesById = responseAssembler.assembleSummaries(page.content, userId).associateBy { it.id }
         return page.map { record -> summariesById.getValue(requireNotNull(record.id)) }.toPageResponse()
+    }
+
+    private fun publishEvent(record: SpotRecord, plantIds: List<Long>) {
+        eventPublisher.publishEvent(
+            SpotRecordPublishedEvent(requireNotNull(record.id), record.userId, requireNotNull(record.visitedDate), plantIds),
+        )
     }
 
     private fun loadOwned(recordId: Long, userId: Long): SpotRecord {
