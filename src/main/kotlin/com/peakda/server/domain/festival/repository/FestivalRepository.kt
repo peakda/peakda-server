@@ -93,6 +93,14 @@ private const val FESTIVAL_UPSERT_SQL = """
 interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     fun findByNameAndVenueAndStartDate(name: String, venue: String, startDate: String): Festival?
 
+    fun findByKindInAndLatitudeBetweenAndLongitudeBetween(
+        kinds: Collection<FestivalKind>,
+        minLatitude: Double,
+        maxLatitude: Double,
+        minLongitude: Double,
+        maxLongitude: Double,
+    ): List<Festival>
+
     fun findTop500ByIdGreaterThanOrderByIdAsc(id: Long): List<Festival>
 
 

@@ -12,12 +12,14 @@ import com.peakda.server.domain.festival.entity.FestivalHighlight
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.exception.FestivalEditorialNotFoundException
 import com.peakda.server.domain.festival.exception.FestivalEditorialNotPublishedException
+import com.peakda.server.domain.festival.exception.FestivalManagedAsLandmarkException
 import com.peakda.server.domain.festival.exception.FestivalNotFoundException
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
 import com.peakda.server.domain.festival.repository.FestivalHighlightRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -71,9 +73,8 @@ class FestivalEditorialAdminService(
     /** 축제 id 기준으로 에디토리얼을 멱등 등록·수정하고 주요 볼거리를 전량 교체한다. */
     @Transactional
     fun upsert(adminId: Long, festivalId: Long, command: UpsertFestivalEditorialCommand): Long {
-        if (!festivalRepository.existsById(festivalId)) {
-            throw FestivalNotFoundException()
-        }
+        val festival = festivalRepository.findById(festivalId).orElseThrow { FestivalNotFoundException() }
+        if (festival.kind in FestivalKind.LANDMARKS) throw FestivalManagedAsLandmarkException()
         val existing = festivalEditorialRepository.findByFestivalId(festivalId)
         val editorial = if (existing == null) {
             festivalEditorialRepository.save(command.toEntity(festivalId))
@@ -99,6 +100,9 @@ class FestivalEditorialAdminService(
 
     @Transactional
     fun delete(adminId: Long, festivalId: Long) {
+        if (festivalRepository.findByIdOrNull(festivalId)?.kind in FestivalKind.LANDMARKS) {
+            throw FestivalManagedAsLandmarkException()
+        }
         val editorial = festivalEditorialRepository.findByFestivalId(festivalId)
             ?: throw FestivalEditorialNotFoundException()
         val editorialId = requireNotNull(editorial.id)

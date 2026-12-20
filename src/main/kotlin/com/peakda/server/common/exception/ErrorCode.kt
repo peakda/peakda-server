@@ -77,6 +77,11 @@ enum class ErrorCode(
     FESTIVAL_INVALID_COORDINATES(HttpStatus.BAD_REQUEST, "위도와 경도는 함께 입력해야 합니다."),
     FESTIVAL_EDITORIAL_NOT_FOUND(HttpStatus.NOT_FOUND, "축제 상세 정보를 찾을 수 없습니다."),
     FESTIVAL_EDITORIAL_NOT_PUBLISHED(HttpStatus.BAD_REQUEST, "발행된 축제 상세 정보만 고정할 수 있습니다."),
+    FESTIVAL_MANAGED_AS_LANDMARK(HttpStatus.CONFLICT, "트리·일출 명소는 명소 관리에서 수정합니다."),
+    LANDMARK_NOT_FOUND(HttpStatus.NOT_FOUND, "트리·일출 명소를 찾을 수 없습니다."),
+    LANDMARK_INVALID(HttpStatus.BAD_REQUEST, "명소 입력값이 올바르지 않습니다."),
+    LANDMARK_NOT_PUBLISHABLE(HttpStatus.BAD_REQUEST, "공개에 필요한 항목이 비어 있습니다."),
+    LANDMARK_TOUR_API_NOT_FOUND(HttpStatus.NOT_FOUND, "수집된 TourAPI 정보가 없습니다."),
     CONGESTION_LINK_NOT_FOUND(HttpStatus.NOT_FOUND, "혼잡도 연결을 찾을 수 없습니다."),
     CONGESTION_LINK_ATTRACTION_REQUIRED(HttpStatus.BAD_REQUEST, "연결할 명소를 지정해야 합니다."),
 

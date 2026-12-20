@@ -10,4 +10,9 @@ enum class FestivalKind {
     FESTIVAL,
     TREE,
     SUNRISE,
+    ;
+
+    companion object {
+        val LANDMARKS: List<FestivalKind> = listOf(TREE, SUNRISE)
+    }
 }
