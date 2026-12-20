@@ -52,6 +52,13 @@ class BloomTimingAlertRecorderTest {
     }
 
     @Test
+    fun `타이밍 알림 문구는 만개 대신 절정을 쓴다`() {
+        assertThat(BloomTimingAlertMessage.TITLE).isEqualTo("곧 절정이에요 🌸")
+        assertThat(BloomTimingAlertMessage.body(candidate()))
+            .isEqualTo("서울숲의 벚꽃 절정까지 7일 남았어요. 방문 계획을 세워보세요!")
+    }
+
+    @Test
     fun `이미 발송한 키면 알림을 생성하지 않고 null을 반환한다`() {
         val candidate = candidate()
         `when`(

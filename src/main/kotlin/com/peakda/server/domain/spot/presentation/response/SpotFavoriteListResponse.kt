@@ -42,7 +42,7 @@ data class SpotFavoriteListResponse(
         @field:Schema(description = "오늘부터 만개 시작일까지 남은 일수", example = "3")
         val daysUntilPeak: Long,
 
-        @field:Schema(description = "날짜를 제외한 배너 문구 본문", example = "진해 군항제가 곧 만개해요")
+        @field:Schema(description = "날짜를 제외한 배너 문구 본문", example = "진해 군항제가 곧 절정이에요")
         val message: String,
     )
 }
