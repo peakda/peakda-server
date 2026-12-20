@@ -80,6 +80,9 @@ class SecurityConfigMockMvcTest {
     lateinit var feedReactionService: FeedReactionService
 
     @MockitoBean
+    lateinit var feedReactionUserService: com.peakda.server.domain.feed.application.FeedReactionUserService
+
+    @MockitoBean
     lateinit var flowerAlertSubscriptionService: com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService
 
     @org.junit.jupiter.api.BeforeEach
@@ -97,6 +100,8 @@ class SecurityConfigMockMvcTest {
             )
         `when`(feedReactionService.list(123L, null, null, 50, false))
             .thenReturn(com.peakda.server.domain.feed.application.ReactionPage(emptyList(), false, null))
+        `when`(feedReactionUserService.list(123L, null, PageRequest()))
+            .thenReturn(PageResponse(emptyList(), 0, 20, 0, 0, false))
     }
 
     @Test
@@ -104,6 +109,7 @@ class SecurityConfigMockMvcTest {
         mockMvc.get("/api/v2/feed").andExpect { status { isOk() } }
         mockMvc.get("/api/v2/reaction-emojis").andExpect { status { isOk() } }
         mockMvc.get("/api/v2/feed/123/reactions").andExpect { status { isOk() } }
+        mockMvc.get("/api/v2/feed/123/reactions/users").andExpect { status { isOk() } }
         mockMvc.get("/api/v2/feed/season?flower=CHERRY").andExpect { status { isOk() } }
     }
 

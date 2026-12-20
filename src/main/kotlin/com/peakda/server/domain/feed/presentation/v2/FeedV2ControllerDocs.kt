@@ -13,6 +13,7 @@ import com.peakda.server.domain.feed.presentation.v2.response.FeedRecordSummaryR
 import com.peakda.server.domain.feed.presentation.v2.response.FeedSeasonResponse
 import com.peakda.server.domain.feed.presentation.v2.response.ReactionPageResponse
 import com.peakda.server.domain.feed.presentation.v2.response.ReactionStateResponse
+import com.peakda.server.domain.feed.presentation.v2.response.ReactionUserResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
@@ -97,4 +98,18 @@ interface FeedV2ControllerDocs {
         @Parameter(description = "페이지 크기 (1~100)", example = "50") @RequestParam("size", defaultValue = "50") size: Int,
         @Parameter(description = "본인이 남긴 반응만 조회", example = "false") @RequestParam("mineOnly", defaultValue = "false") mineOnly: Boolean,
     ): ResponseEntity<ApiResponse<ReactionPageResponse>>
+
+    @Operation(
+        summary = "반응 남긴 사람 목록",
+        description = "기록에 반응을 남긴 사람을 가장 최근에 반응한 순서로 조회한다(SCR-023j). " +
+            "한 사람이 남긴 이모지는 emojis에 먼저 남긴 순서로 모두 담는다. totalElements가 반응을 남긴 사람 수다. " +
+            "로그인 사용자가 차단한 사용자는 목록과 사람 수에서 뺀다. 비로그인 조회가 가능하다. DRAFT·미존재 기록은 404다.",
+    )
+    @ApiErrorResponses(ErrorCode.INVALID_REQUEST, ErrorCode.SPOT_RECORD_NOT_FOUND)
+    @GetMapping("/{id}/reactions/users")
+    fun reactionUsers(
+        @Parameter(hidden = true) @AuthenticationPrincipal principal: PrincipalDetails?,
+        @Parameter(description = "기록 ID", example = "1024") @PathVariable("id") id: Long,
+        @Valid @ModelAttribute pageRequest: PageRequest,
+    ): ResponseEntity<ApiResponse<PageResponse<ReactionUserResponse>>>
 }

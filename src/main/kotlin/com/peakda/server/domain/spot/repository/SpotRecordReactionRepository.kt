@@ -1,6 +1,8 @@
 package com.peakda.server.domain.spot.repository
 
 import com.peakda.server.domain.spot.entity.SpotRecordReaction
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -63,6 +65,25 @@ interface SpotRecordReactionRepository : JpaRepository<SpotRecordReaction, Long>
         nativeQuery = true,
     )
     fun emojiList(@Param("recordId") recordId: Long, @Param("userId") userId: Long?, @Param("afterKey") afterKey: String?, @Param("mineOnly") mineOnly: Boolean, @Param("limit") limit: Int): List<EmojiReactionRow>
+
+    @Query(
+        value = """
+            SELECT r.userId
+            FROM SpotRecordReaction r
+            WHERE r.spotRecordId = :recordId AND r.userId NOT IN :excludedUserIds
+            GROUP BY r.userId
+            ORDER BY MAX(r.createdAt) DESC, r.userId DESC
+        """,
+        countQuery = "SELECT COUNT(DISTINCT r.userId) FROM SpotRecordReaction r WHERE r.spotRecordId = :recordId AND r.userId NOT IN :excludedUserIds",
+    )
+    fun findReactorIdPage(
+        @Param("recordId") recordId: Long,
+        @Param("excludedUserIds") excludedUserIds: Collection<Long>,
+        pageable: Pageable,
+    ): Page<Long>
+
+    @Query("SELECT r FROM SpotRecordReaction r WHERE r.spotRecordId = :recordId AND r.userId IN :userIds ORDER BY r.createdAt, r.id")
+    fun findByRecordAndUserIds(@Param("recordId") recordId: Long, @Param("userIds") userIds: Collection<Long>): List<SpotRecordReaction>
 
     @Modifying
     @Query("DELETE FROM SpotRecordReaction r WHERE r.userId = :userId")
