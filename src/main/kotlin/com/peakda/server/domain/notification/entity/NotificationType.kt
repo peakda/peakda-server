@@ -12,4 +12,7 @@ enum class NotificationType {
 
     /** 운영 공지 */
     NOTICE,
+
+    /** 구독한 꽃의 이번 시즌 첫 기록 */
+    FLOWER,
 }

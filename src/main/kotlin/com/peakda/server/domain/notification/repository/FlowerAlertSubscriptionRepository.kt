@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.Instant
 
 interface FlowerAlertSubscriptionRepository : JpaRepository<FlowerAlertSubscription, Long> {
 
@@ -25,6 +26,31 @@ interface FlowerAlertSubscriptionRepository : JpaRepository<FlowerAlertSubscript
         nativeQuery = true,
     )
     fun insertIfAbsent(@Param("userId") userId: Long, @Param("flower") flower: String): Int
+
+    @Query(
+        value = """
+            SELECT * FROM flower_alert_subscriptions
+            WHERE flower = :flower
+              AND id > :afterId
+              AND user_id <> ALL(CAST(:excludedUserIds AS bigint[]))
+              AND (last_notified_at IS NULL OR last_notified_at < :threshold)
+            ORDER BY id
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
+        """,
+        nativeQuery = true,
+    )
+    fun lockDue(
+        @Param("flower") flower: String,
+        @Param("afterId") afterId: Long,
+        @Param("excludedUserIds") excludedUserIds: LongArray,
+        @Param("threshold") threshold: Instant,
+        @Param("limit") limit: Int,
+    ): List<FlowerAlertSubscription>
+
+    @Modifying
+    @Query("UPDATE FlowerAlertSubscription s SET s.lastNotifiedAt = :now, s.updatedAt = :now WHERE s.id IN :ids")
+    fun markNotified(@Param("ids") ids: Collection<Long>, @Param("now") now: Instant): Int
 
     @Modifying
     @Query("DELETE FROM FlowerAlertSubscription s WHERE s.userId = :userId AND s.flower = :flower")
