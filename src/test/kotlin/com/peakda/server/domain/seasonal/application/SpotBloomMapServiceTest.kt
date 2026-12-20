@@ -436,7 +436,7 @@ class SpotBloomMapServiceTest {
         assertThat(response.count).isZero()
         verify(festivalRepository).findInBoundingBoxEndingOnOrAfter(
             listOf(FestivalKind.TREE, FestivalKind.SUNRISE), MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG,
-            LocalDate.of(2026, 11, 25),
+            LocalDate.of(2026, 11, 25), listOf(FestivalKind.SUNRISE),
         )
     }
 
@@ -485,7 +485,7 @@ class SpotBloomMapServiceTest {
         }
         `when`(festivalRepository.findInBoundingBoxEndingOnOrAfter(
             listOf(FestivalKind.TREE, FestivalKind.SUNRISE), MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG,
-            LocalDate.of(2026, 11, 25),
+            LocalDate.of(2026, 11, 25), listOf(FestivalKind.SUNRISE),
         )).thenReturn(festivals)
     }
 

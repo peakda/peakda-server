@@ -102,6 +102,7 @@ class SpotBloomMapService(
         minLng = minLng,
         maxLng = maxLng,
         from = LocalDate.now(clock),
+        openEndedKinds = FestivalKind.OPEN_ENDED,
     ).map { festival ->
         PromotionalMapPinResponse(
             id = "${festival.kind.name}_${requireNotNull(festival.id)}",

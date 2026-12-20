@@ -5,9 +5,11 @@ import com.peakda.server.domain.admin.application.RecordAdminAuditCommand
 import com.peakda.server.domain.admin.entity.AdminAuditAction
 import com.peakda.server.domain.admin.entity.AdminAuditTargetType
 import com.peakda.server.domain.festival.entity.Festival
+import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.entity.FestivalSource
 import com.peakda.server.domain.festival.exception.FestivalDuplicatedException
 import com.peakda.server.domain.festival.exception.FestivalInvalidCoordinatesException
+import com.peakda.server.domain.festival.exception.FestivalManagedAsLandmarkException
 import com.peakda.server.domain.festival.exception.FestivalInvalidPeriodException
 import com.peakda.server.domain.festival.exception.FestivalNotEditableException
 import com.peakda.server.domain.festival.exception.FestivalNotFoundException
@@ -17,6 +19,7 @@ import com.peakda.server.domain.festival.repository.FestivalHighlightRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 
@@ -42,6 +45,25 @@ class FestivalAdminService(
 
     @Transactional
     fun create(adminId: Long, command: SaveFestivalCommand): Long {
+        if (command.kind in FestivalKind.LANDMARKS) throw FestivalManagedAsLandmarkException()
+        val festivalId = createManual(command)
+        record(adminId, AdminAuditAction.FESTIVAL_CREATE, festivalId)
+        return festivalId
+    }
+
+    @Transactional
+    fun update(adminId: Long, festivalId: Long, command: SaveFestivalCommand) {
+        val current = festivalRepository.findById(festivalId).orElseThrow { FestivalNotFoundException() }
+        if (command.kind in FestivalKind.LANDMARKS || current.kind in FestivalKind.LANDMARKS) {
+            throw FestivalManagedAsLandmarkException()
+        }
+        updateManual(festivalId, command)
+        record(adminId, AdminAuditAction.FESTIVAL_UPDATE, festivalId)
+    }
+
+    // 감사는 호출측이 자기 행위(축제·명소)로 남긴다.
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun createManual(command: SaveFestivalCommand): Long {
         command.validate()
         ensureNotDuplicated(command, festivalId = null)
         val festival = translateDuplicate {
@@ -55,19 +77,16 @@ class FestivalAdminService(
                 ).apply { applyCommand(command) },
             )
         }
-        val festivalId = requireNotNull(festival.id)
-        record(adminId, AdminAuditAction.FESTIVAL_CREATE, festivalId)
-        return festivalId
+        return requireNotNull(festival.id)
     }
 
-    @Transactional
-    fun update(adminId: Long, festivalId: Long, command: SaveFestivalCommand) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun updateManual(festivalId: Long, command: SaveFestivalCommand) {
         val festival = findManual(festivalId)
         command.validate()
         ensureNotDuplicated(command, festivalId)
         festival.applyCommand(command)
         translateDuplicate { festivalRepository.flush() }
-        record(adminId, AdminAuditAction.FESTIVAL_UPDATE, festivalId)
     }
 
     /** 직접 등록 축제를 에디토리얼·주요 볼거리와 함께 지운다. */

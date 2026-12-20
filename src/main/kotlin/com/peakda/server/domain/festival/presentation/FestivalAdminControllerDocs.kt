@@ -53,6 +53,7 @@ interface FestivalAdminControllerDocs {
         ErrorCode.FESTIVAL_INVALID_PERIOD,
         ErrorCode.FESTIVAL_INVALID_COORDINATES,
         ErrorCode.FESTIVAL_DUPLICATED,
+        ErrorCode.FESTIVAL_MANAGED_AS_LANDMARK,
     )
     @PostMapping
     fun create(
@@ -75,6 +76,7 @@ interface FestivalAdminControllerDocs {
         ErrorCode.FESTIVAL_INVALID_PERIOD,
         ErrorCode.FESTIVAL_INVALID_COORDINATES,
         ErrorCode.FESTIVAL_DUPLICATED,
+        ErrorCode.FESTIVAL_MANAGED_AS_LANDMARK,
     )
     @PutMapping("/{festivalId}")
     fun update(

@@ -17,7 +17,7 @@ import java.time.ZoneId
 /**
  * 새해 일출 이벤트 페이지의 일출 명소 목록.
  *
- * 관리자가 일출 명소([FestivalKind.SUNRISE])로 등록한 곳 중 좌표가 있고 운영이 끝나지 않은 곳을 대상으로 한다
+ * 관리자가 일출 명소([FestivalKind.SUNRISE])로 등록한 곳 중 좌표가 있는 곳을 기간과 관계없이 대상으로 한다
  * (앱 지도의 일출 핀과 같은 기준). 일출 시각은 [SunriseCalculator] 로 계산하고, 새해 첫 해 무렵 하늘은 단기예보로 채운다.
  */
 @Service
@@ -31,7 +31,7 @@ class SunriseSpotService(
     fun list(): SunriseSpotListView {
         val today = LocalDate.now(clock)
         val newYear = newYearOf(today)
-        val spots = findSpots(today).map { located ->
+        val spots = findSpots().map { located ->
             located to SunriseCalculator.sunrise(newYear, located.latitude, located.longitude)
         }
         val gridHours = spots.associate { (located, newYearSunrise) ->
@@ -50,8 +50,8 @@ class SunriseSpotService(
                 venue = festival.venue,
                 latitude = located.latitude,
                 longitude = located.longitude,
-                startsOn = festival.startsOn,
-                endsOn = festival.endsOn,
+                startsOn = null,
+                endsOn = null,
                 newYearSunriseAt = newYearSunrise,
                 todaySunriseAt = SunriseCalculator.sunrise(today, located.latitude, located.longitude),
                 newYearSky = gridHours[festival.id]?.let(skies::get),
@@ -63,12 +63,12 @@ class SunriseSpotService(
     /** 단기예보를 모아 둘 일출 명소 격자. 같은 격자는 한 번만 준다. */
     @Transactional(readOnly = true)
     fun forecastGrids(): List<GridCoordinate> =
-        findSpots(LocalDate.now(clock))
+        findSpots()
             .map { gridConverter.toGrid(it.latitude, it.longitude) }
             .distinct()
 
-    private fun findSpots(today: LocalDate): List<LocatedFestival> =
-        festivalRepository.findLocatedEndingOnOrAfter(FestivalKind.SUNRISE, today).mapNotNull { festival ->
+    private fun findSpots(): List<LocatedFestival> =
+        festivalRepository.findByKindAndLatitudeIsNotNullAndLongitudeIsNotNull(FestivalKind.SUNRISE).mapNotNull { festival ->
             val latitude = festival.latitude ?: return@mapNotNull null
             val longitude = festival.longitude ?: return@mapNotNull null
             LocatedFestival(festival, latitude, longitude)
