@@ -123,6 +123,7 @@ class SecurityConfig(
                         "/api/v2/feed/{id:[0-9]+}",
                         "/api/v2/feed/season",
                         "/api/v2/feed/{id:[0-9]+}/reactions",
+                        "/api/v2/feed/{id:[0-9]+}/reactions/users",
                         "/api/v2/reaction-emojis",
                         "/api/curations",
                         "/api/curations/**",

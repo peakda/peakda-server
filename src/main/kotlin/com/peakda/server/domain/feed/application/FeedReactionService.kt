@@ -35,6 +35,10 @@ class FeedReactionService(
         return state(recordId, userId, definition)
     }
 
+    fun deleteAllByUser(userId: Long) {
+        spotRecordReactionRepository.deleteByUserId(userId)
+    }
+
     @Transactional(readOnly = true)
     fun legacySummary(recordId: Long, userId: Long?): ReactionOverview {
         val counts = spotRecordReactionRepository.countsBySpotRecordId(recordId).associate { it.reactionType to it.count }

@@ -4,6 +4,7 @@ import com.peakda.server.common.security.cookie.CookieProperties
 import com.peakda.server.domain.auth.apple.application.AppleUserWithdrawnEvent
 import com.peakda.server.domain.auth.oauth.model.OAuth2LoginType
 import com.peakda.server.domain.auth.session.application.AuthSessionService
+import com.peakda.server.domain.feed.application.FeedReactionService
 import com.peakda.server.domain.notification.application.BloomTimingAlertService
 import com.peakda.server.domain.notification.application.DeviceTokenService
 import com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService
@@ -16,6 +17,7 @@ import jakarta.servlet.http.HttpServletResponse
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.context.ApplicationEventPublisher
@@ -24,6 +26,7 @@ class UserWithdrawServiceTest {
 
     private val userRepository = mock(UserRepository::class.java)
     private val eventPublisher = mock(ApplicationEventPublisher::class.java)
+    private val feedReactionService = mock(FeedReactionService::class.java)
     private val service = UserWithdrawService(
         userRepository = userRepository,
         followService = mock(FollowService::class.java),
@@ -31,6 +34,7 @@ class UserWithdrawServiceTest {
         userFavoriteCategoryService = mock(UserFavoriteCategoryService::class.java),
         spotRecordService = mock(SpotRecordService::class.java),
         spotFavoriteService = mock(SpotFavoriteService::class.java),
+        feedReactionService = feedReactionService,
         notificationService = mock(NotificationService::class.java),
         bloomTimingAlertService = mock(BloomTimingAlertService::class.java),
         flowerAlertSubscriptionService = mock(FlowerAlertSubscriptionService::class.java),
@@ -58,6 +62,15 @@ class UserWithdrawServiceTest {
         service.withdraw(USER_ID, mock(HttpServletResponse::class.java))
 
         verifyNoInteractions(eventPublisher)
+    }
+
+    @Test
+    fun `탈퇴하면 그 사용자가 남긴 반응을 지운다`() {
+        userOf(OAuth2LoginType.KAKAO)
+
+        service.withdraw(USER_ID, mock(HttpServletResponse::class.java))
+
+        verify(feedReactionService).deleteAllByUser(USER_ID)
     }
 
     private fun userOf(provider: OAuth2LoginType): User = mock(User::class.java).also {
