@@ -65,6 +65,10 @@ interface SpotRecordReactionRepository : JpaRepository<SpotRecordReaction, Long>
     fun emojiList(@Param("recordId") recordId: Long, @Param("userId") userId: Long?, @Param("afterKey") afterKey: String?, @Param("mineOnly") mineOnly: Boolean, @Param("limit") limit: Int): List<EmojiReactionRow>
 
     @Modifying
+    @Query("DELETE FROM SpotRecordReaction r WHERE r.userId = :userId")
+    fun deleteByUserId(@Param("userId") userId: Long): Int
+
+    @Modifying
     @Query(
         value = "INSERT INTO spot_record_reactions (user_id, spot_record_id, reaction_type, created_at, updated_at) VALUES (:userId, :spotRecordId, :reactionType, now(), now()) ON CONFLICT (user_id, spot_record_id, reaction_type) DO NOTHING",
         nativeQuery = true,
