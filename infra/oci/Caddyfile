@@ -121,3 +121,9 @@ admin.peakda.com {
 admin-dev.peakda.com {
 	import admin_static dev
 }
+
+sunrise.peakda.com {
+	encode gzip
+	header -Server
+	reverse_proxy peakda-sunrise:3000
+}
