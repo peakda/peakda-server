@@ -19,6 +19,9 @@ data class WinterCouponEntryResponse(
     @field:Schema(description = "마지막으로 낸 시각", example = "2027-01-10T03:00:00Z")
     val submittedAt: Instant,
 
+    @field:Schema(description = "동의한 개인정보 문구의 버전. 지금 문구와 다르면 고칠 때 다시 동의를 받는다", example = "v1")
+    val consentVersion: String,
+
     @field:Schema(description = "응모 내용을 고칠 수 있는지", example = "true")
     val entryEditable: Boolean,
 
@@ -31,6 +34,7 @@ data class WinterCouponEntryResponse(
             maskedPhone = view.maskedPhone,
             status = view.status,
             submittedAt = view.submittedAt,
+            consentVersion = view.consentVersion,
             entryEditable = view.entryEditable,
             phoneEditable = view.phoneEditable,
         )

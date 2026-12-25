@@ -140,6 +140,7 @@ class WinterCouponService(
         maskedPhone = entry.maskedPhone,
         status = WinterCouponStatus.of(entry, announced),
         submittedAt = entry.submittedAt,
+        consentVersion = entry.consentVersion,
         entryEditable = isEntryEditable(announced),
         phoneEditable = isPhoneEditable(entry, announced),
     )

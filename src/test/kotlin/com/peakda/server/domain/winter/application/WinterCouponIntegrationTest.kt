@@ -245,8 +245,8 @@ class WinterCouponIntegrationTest : IntegrationTestSupport() {
             fails(ErrorCode.WINTER_COUPON_ENTRY_INVALID) { submit(after, consentVersion = version) }
         }
         submit(after, consentVersion = textService.currentConsent().label)
-        assertThat(entries.findByUserId(before)!!.consentVersion).isEqualTo("v1")
-        assertThat(entries.findByUserId(after)!!.consentVersion).isEqualTo("v2")
+        assertThat(coupons.get(before)!!.consentVersion).isEqualTo("v1")
+        assertThat(coupons.get(after)!!.consentVersion).isEqualTo("v2")
     }
 
     @Test
