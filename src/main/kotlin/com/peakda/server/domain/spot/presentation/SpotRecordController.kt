@@ -57,6 +57,9 @@ class SpotRecordController(
             plantIds = request.plantIds,
             photoKeys = request.photoKeys,
             status = request.status,
+            contentLinkType = request.contentLinkType,
+            affiliateLinkUrl = request.affiliateLinkUrl,
+            affiliateProductName = request.affiliateProductName,
         )
         val response = spotRecordService.create(command)
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
@@ -77,6 +80,9 @@ class SpotRecordController(
             contentLinkUrl = request.contentLinkUrl,
             plantIds = request.plantIds,
             photoKeys = request.photoKeys,
+            contentLinkType = request.contentLinkType,
+            affiliateLinkUrl = request.affiliateLinkUrl,
+            affiliateProductName = request.affiliateProductName,
         )
         val response = spotRecordService.update(command)
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))

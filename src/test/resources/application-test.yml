@@ -7,6 +7,8 @@ app:
     same-site: Lax
   cors:
     allowed-origins: http://localhost:3000
+  admin:
+    web-base-url: http://localhost:5173/
   oauth2:
     redirect-uri: http://localhost:3000/auth/callback
   storage:
@@ -40,3 +42,8 @@ external:
     festival:
       service-key: test-pubdata-festival-service-key
       base-url: http://localhost:18081/pubdata/festival
+
+peakda:
+  winter-event:
+    ends-at: 2999-01-01T00:00:00Z
+    backfill-from: 2026-11-30T15:00:00Z

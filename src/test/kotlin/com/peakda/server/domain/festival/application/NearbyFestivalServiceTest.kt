@@ -7,6 +7,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyDouble
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import org.springframework.test.util.ReflectionTestUtils
@@ -21,7 +22,7 @@ class NearbyFestivalServiceTest {
     fun `반경 밖과 끝난 축제는 빼고 진행 중을 먼저, 가까운 순으로 상한만큼 돌려준다`() {
         `when`(
             repository.findInBoundingBoxOverlapping(
-                anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDate(), anyDate(),
+                anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDate(), anyDate(), eq(FestivalExposure.PUBLIC) ?: FestivalExposure.PUBLIC,
             ),
         ).thenReturn(
             listOf(
@@ -42,7 +43,7 @@ class NearbyFestivalServiceTest {
     fun `트리 명소도 주변 축제로 돌려주고 종류를 함께 담는다`() {
         `when`(
             repository.findInBoundingBoxOverlapping(
-                anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDate(), anyDate(),
+                anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDate(), anyDate(), eq(FestivalExposure.PUBLIC) ?: FestivalExposure.PUBLIC,
             ),
         ).thenReturn(
             listOf(
@@ -55,6 +56,22 @@ class NearbyFestivalServiceTest {
 
         assertThat(result).extracting<FestivalKind> { it.kind }
             .containsExactly(FestivalKind.FESTIVAL, FestivalKind.TREE)
+    }
+
+    @Test
+    fun `종료일이 없는 트리는 시작한 뒤에도 진행 중으로 돌려준다`() {
+        val tree = festival(1, "종료 미정 트리", today.minusDays(20), today, 35.1510, 128.6600, FestivalKind.TREE)
+            .apply { endsOn = null }
+        `when`(
+            repository.findInBoundingBoxOverlapping(
+                anyDouble(), anyDouble(), anyDouble(), anyDouble(), anyDate(), anyDate(),
+                eq(FestivalExposure.PUBLIC) ?: FestivalExposure.PUBLIC,
+            ),
+        ).thenReturn(listOf(tree))
+
+        val result = service.findNearby(35.15, 128.66, today, 5_000.0, 14, 5)
+
+        assertThat(result.single().phase).isEqualTo(FestivalPhase.ONGOING)
     }
 
     private fun anyDate(): LocalDate = any(LocalDate::class.java) ?: today

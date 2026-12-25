@@ -10,8 +10,11 @@ import com.peakda.server.domain.attraction.entity.Attraction
 import com.peakda.server.domain.attraction.repository.AttractionRepository
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotType
+import com.peakda.server.domain.spot.entity.SpotWinterCategory
+import com.peakda.server.domain.spot.entity.WinterCategory
 import com.peakda.server.domain.spot.exception.SpotNotFoundException
 import com.peakda.server.domain.spot.repository.SpotRepository
+import com.peakda.server.domain.spot.repository.SpotWinterCategoryRepository
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -27,16 +30,26 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class SpotAdminService(
     private val spotRepository: SpotRepository,
+    private val spotWinterCategoryRepository: SpotWinterCategoryRepository,
+    private val winterSpotService: WinterSpotService,
     private val attractionRepository: AttractionRepository,
     private val eligibilityProperties: AttractionEligibilityProperties,
     private val adminAuditRecorder: AdminAuditRecorder,
 ) {
 
     @Transactional(readOnly = true)
-    fun list(query: String?, type: SpotType?, hiddenByAdmin: Boolean?, pageable: Pageable): Page<SpotAdminView> {
-        val spots = spotRepository.searchForAdmin(LikePatterns.containing(query?.trim().orEmpty()), type, hiddenByAdmin, pageable)
+    fun list(
+        query: String?,
+        type: SpotType?,
+        hiddenByAdmin: Boolean?,
+        winterCategory: WinterCategory?,
+        pageable: Pageable,
+    ): Page<SpotAdminView> {
+        val spots = spotRepository
+            .searchForAdmin(LikePatterns.containing(query?.trim().orEmpty()), type, hiddenByAdmin, winterCategory, pageable)
+        val winterCategories = winterSpotService.categoriesOf(spots.content.map { requireNotNull(it.id) })
         val attractions = attractionsById(spots.content)
-        return spots.map { it.toView(it.attractionId?.let(attractions::get)) }
+        return spots.map { it.toView(it.attractionId?.let(attractions::get), winterCategories[it.id].orEmpty()) }
     }
 
     @Transactional
@@ -57,7 +70,29 @@ class SpotAdminService(
                 memo = memo?.trim()?.ifEmpty { null },
             ),
         )
-        return spot.toView(attraction)
+        return spot.toView(attraction, winterSpotService.categoriesOf(spotId))
+    }
+
+    @Transactional
+    fun updateWinterCategories(adminId: Long, spotId: Long, categories: Set<WinterCategory>, memo: String?): SpotAdminView {
+        val spot = spotRepository.findById(spotId).orElseThrow { SpotNotFoundException() }
+        val existing = spotWinterCategoryRepository.findBySpotId(spotId)
+        val current = existing.map { it.category }.toSet()
+        if (current != categories) {
+            spotWinterCategoryRepository.deleteAll(existing.filter { it.category !in categories })
+            spotWinterCategoryRepository.saveAll((categories - current).map { SpotWinterCategory(spotId, it) })
+            adminAuditRecorder.record(
+                RecordAdminAuditCommand(
+                    adminId = adminId,
+                    action = AdminAuditAction.SPOT_WINTER_CATEGORY_UPDATE,
+                    targetType = AdminAuditTargetType.SPOT,
+                    targetId = spotId,
+                    memo = memo?.trim()?.ifEmpty { null },
+                ),
+            )
+        }
+        val attraction = spot.attractionId?.let { attractionRepository.findById(it).orElse(null) }
+        return spot.toView(attraction, categories.sorted())
     }
 
     private fun attractionsById(spots: List<Spot>): Map<Long, Attraction> {
@@ -68,7 +103,7 @@ class SpotAdminService(
 
     private fun Attraction.isEligible(): Boolean = eligibilityProperties.isEligible(contentTypeCode, lclsSystmMinor)
 
-    private fun Spot.toView(attraction: Attraction?): SpotAdminView = SpotAdminView(
+    private fun Spot.toView(attraction: Attraction?, winterCategories: List<WinterCategory>): SpotAdminView = SpotAdminView(
         id = requireNotNull(id),
         type = type,
         name = name,
@@ -79,5 +114,6 @@ class SpotAdminService(
         contentTypeCode = attraction?.contentTypeCode,
         categoryCodes = listOfNotNull(attraction?.lclsSystmMajor, attraction?.lclsSystmMedium, attraction?.lclsSystmMinor),
         categoryExcluded = attraction?.lclsSystmMinor?.let { it in eligibilityProperties.excludedCategoryCodes } ?: false,
+        winterCategories = winterCategories,
     )
 }

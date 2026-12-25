@@ -12,6 +12,7 @@ data class SchedulerProperties(
     val pubdata: PubdataSchedulerProps = PubdataSchedulerProps(),
     val seasonal: SeasonalSchedulerProps = SeasonalSchedulerProps(),
     val notification: NotificationSchedulerProps = NotificationSchedulerProps(),
+    val winter: WinterSchedulerProps = WinterSchedulerProps(),
 ) {
     data class JobProps(
         val cron: String = "",
@@ -98,5 +99,10 @@ data class SchedulerProperties(
         val noticeDispatch: FixedDelayJobProps = FixedDelayJobProps(),
         val launchAlertDispatch: FixedDelayJobProps = FixedDelayJobProps(),
         val deviceTokenCleanup: JobProps = JobProps(),
+    )
+
+    data class WinterSchedulerProps(
+        val notificationDispatch: FixedDelayJobProps = FixedDelayJobProps(),
+        val couponCleanup: JobProps = JobProps(),
     )
 }

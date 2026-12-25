@@ -3,6 +3,7 @@ package com.peakda.server.domain.spot.presentation.response
 import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.spot.application.PlantAdminView
+import com.peakda.server.domain.spot.entity.FlowerKey
 import com.peakda.server.domain.spot.entity.PlantStatus
 import com.peakda.server.domain.spot.entity.Season
 import io.swagger.v3.oas.annotations.media.Schema
@@ -28,6 +29,8 @@ data class PlantAdminResponse(
     val bloomCategory: BloomCategory?,
     @field:Schema(description = "계절 도감·피드 꽃 필터 항목", example = "CHERRY", nullable = true)
     val collectionFlower: CollectionFlower?,
+    @field:Schema(description = "꽃 태그 색 키. 비어 있으면 도감 항목을 따른다", example = "DOUBLE_CHERRY", nullable = true)
+    val flowerKey: FlowerKey?,
     @field:Schema(description = "주개화 계절 전체", example = "[\"SPRING\"]")
     val seasons: List<Season>,
     @field:Schema(description = "등록 시각", example = "2026-07-28T09:20:00Z")
@@ -46,6 +49,7 @@ data class PlantAdminResponse(
             approvedAt = view.approvedAt,
             bloomCategory = view.bloomCategory,
             collectionFlower = view.collectionFlower,
+            flowerKey = view.flowerKey,
             seasons = view.seasons,
             createdAt = view.createdAt,
             updatedAt = view.updatedAt,

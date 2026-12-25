@@ -3,6 +3,7 @@ package com.peakda.server.domain.seasonal.application
 import com.peakda.server.domain.attraction.application.AttractionEligibilityProperties
 import com.peakda.server.domain.attraction.entity.Attraction
 import com.peakda.server.domain.attraction.repository.AttractionRepository
+import com.peakda.server.domain.festival.application.FestivalExposure
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.repository.FestivalRepository
@@ -436,7 +437,7 @@ class SpotBloomMapServiceTest {
         assertThat(response.count).isZero()
         verify(festivalRepository).findInBoundingBoxEndingOnOrAfter(
             listOf(FestivalKind.TREE, FestivalKind.SUNRISE), MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG,
-            LocalDate.of(2026, 11, 25),
+            LocalDate.of(2026, 11, 25), listOf(FestivalKind.SUNRISE), FestivalExposure.PUBLIC,
         )
     }
 
@@ -485,7 +486,7 @@ class SpotBloomMapServiceTest {
         }
         `when`(festivalRepository.findInBoundingBoxEndingOnOrAfter(
             listOf(FestivalKind.TREE, FestivalKind.SUNRISE), MIN_LAT, MAX_LAT, MIN_LNG, MAX_LNG,
-            LocalDate.of(2026, 11, 25),
+            LocalDate.of(2026, 11, 25), listOf(FestivalKind.SUNRISE), FestivalExposure.PUBLIC,
         )).thenReturn(festivals)
     }
 

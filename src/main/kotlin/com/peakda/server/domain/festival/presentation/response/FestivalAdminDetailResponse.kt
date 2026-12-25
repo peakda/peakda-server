@@ -50,6 +50,9 @@ data class FestivalAdminDetailResponse(
     @field:Schema(description = "주관. 없으면 null", example = "더현대 서울")
     val organizingInstitution: String?,
 
+    @field:Schema(description = "날짜 확정 여부. 공공데이터 축제는 항상 true", example = "true")
+    val isDateConfirmed: Boolean,
+
     @field:Schema(
         description = "오늘 기준 단계. UPCOMING(시작 전)·ONGOING(진행 중)·ENDING_SOON(종료 임박)·ENDED(종료). 시작일이 없으면 null",
         example = "UPCOMING",

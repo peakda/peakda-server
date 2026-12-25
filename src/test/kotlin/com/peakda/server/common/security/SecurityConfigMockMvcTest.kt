@@ -80,6 +80,9 @@ class SecurityConfigMockMvcTest {
     lateinit var feedReactionService: FeedReactionService
 
     @MockitoBean
+    lateinit var feedReactionUserService: com.peakda.server.domain.feed.application.FeedReactionUserService
+
+    @MockitoBean
     lateinit var flowerAlertSubscriptionService: com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService
 
     @org.junit.jupiter.api.BeforeEach
@@ -97,6 +100,8 @@ class SecurityConfigMockMvcTest {
             )
         `when`(feedReactionService.list(123L, null, null, 50, false))
             .thenReturn(com.peakda.server.domain.feed.application.ReactionPage(emptyList(), false, null))
+        `when`(feedReactionUserService.list(123L, null, PageRequest()))
+            .thenReturn(PageResponse(emptyList(), 0, 20, 0, 0, false))
     }
 
     @Test
@@ -104,6 +109,7 @@ class SecurityConfigMockMvcTest {
         mockMvc.get("/api/v2/feed").andExpect { status { isOk() } }
         mockMvc.get("/api/v2/reaction-emojis").andExpect { status { isOk() } }
         mockMvc.get("/api/v2/feed/123/reactions").andExpect { status { isOk() } }
+        mockMvc.get("/api/v2/feed/123/reactions/users").andExpect { status { isOk() } }
         mockMvc.get("/api/v2/feed/season?flower=CHERRY").andExpect { status { isOk() } }
     }
 
@@ -127,14 +133,25 @@ class SecurityConfigMockMvcTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = [
         "/api/home/suggestion", "/api/explore", "/api/explore/spots", "/api/explore/festivals",
+        "/api/explore/festivals/past",
+        "/api/card-news", "/api/card-news/12", "/api/card-news/partner-links/7/go",
+        "/api/card-news/peak-spots", "/api/card-news/spot-recommendations/weekly",
         "/api/search/spots", "/api/search/trending", "/api/seasonal/blooms",
         "/api/seasonal/blooms/peak", "/api/seasonal/blooms/calendar", "/api/plants",
-        "/api/plants/search", "/api/spots/preview", "/api/spots/records", "/api/sitemap",
-        "/api/collection/flowers", "/api/sunrise/spots",
+        "/api/plants/search", "/api/spots/preview", "/api/spots/winter", "/api/spots/records", "/api/sitemap",
+        "/api/collection/flowers", "/api/sunrise/spots", "/api/festivals/12", "/api/festivals/12/timing",
     ])
     fun `public browsing GET routes are permitted`(path: String) {
         mockMvc.get(path).andExpect { status { isOk() } }
         mockMvc.post(path).andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `anonymous users can open a winter invite but cannot accept it or read a board`() {
+        mockMvc.get("/api/winter/invites/abc_-123").andExpect { status { isOk() } }
+        mockMvc.post("/api/winter/invites/abc_-123/accept").andExpect { status { isUnauthorized() } }
+        mockMvc.post("/api/winter/invites").andExpect { status { isUnauthorized() } }
+        mockMvc.get("/api/winter/bingo").andExpect { status { isUnauthorized() } }
     }
 
     @Test
@@ -223,10 +240,13 @@ class SecurityConfigMockMvcTest {
 
         @GetMapping(
             "/api/home/suggestion", "/api/explore", "/api/explore/spots", "/api/explore/festivals",
+            "/api/explore/festivals/past",
+            "/api/card-news", "/api/card-news/12", "/api/card-news/partner-links/7/go",
+            "/api/card-news/peak-spots", "/api/card-news/spot-recommendations/weekly",
             "/api/search/spots", "/api/search/trending", "/api/seasonal/blooms",
             "/api/seasonal/blooms/peak", "/api/seasonal/blooms/calendar", "/api/plants",
-            "/api/plants/search", "/api/spots/preview", "/api/spots/records", "/api/sitemap",
-            "/api/collection/flowers", "/api/sunrise/spots",
+            "/api/plants/search", "/api/spots/preview", "/api/spots/winter", "/api/spots/records", "/api/sitemap",
+            "/api/collection/flowers", "/api/sunrise/spots", "/api/festivals/12", "/api/festivals/12/timing",
         )
         fun browse(): ResponseEntity<Unit> = ResponseEntity.ok().build()
 
@@ -235,6 +255,9 @@ class SecurityConfigMockMvcTest {
 
         @GetMapping("/api/spots/records/{id}")
         fun record(@PathVariable id: String): ResponseEntity<Unit> = ResponseEntity.ok().build()
+
+        @GetMapping("/api/winter/invites/{code}")
+        fun winterInvite(@PathVariable code: String): ResponseEntity<Unit> = ResponseEntity.ok().build()
 
         @GetMapping("/api/users/me", "/api/auth/me")
         fun me(): ResponseEntity<Unit> = ResponseEntity.ok().build()

@@ -5,7 +5,9 @@ import com.peakda.server.domain.curation.application.CurationQueryService
 import com.peakda.server.domain.curation.entity.Curation
 import com.peakda.server.domain.curation.entity.CurationStatus
 import com.peakda.server.domain.curation.repository.CurationRepository
+import com.peakda.server.domain.festival.application.FestivalClassification
 import com.peakda.server.domain.festival.entity.Festival
+import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.entity.FestivalEditorial
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
@@ -54,7 +56,7 @@ class ExploreFestivalPinIntegrationTest : IntegrationTestSupport() {
         saveEditorial(pinned, olderPin.plusSeconds(60))
         val excluded = listOf(
             saveFestival("벚꽃 종료 축제", TODAY.minusDays(10), TODAY.minusDays(1)),
-            saveFestival("벚꽃 예정 축제", TODAY.plusDays(1), TODAY.plusDays(500)),
+            saveFestival("벚꽃 15일 뒤 축제", TODAY.plusDays(15), TODAY.plusDays(500)),
             saveFestival("벚꽃 종료일 없는 과거 축제", TODAY.minusDays(1), null),
             saveFestival("벚꽃 날짜 미상 축제", null, null),
             saveFestival("국제 마라톤 대회", TODAY.minusDays(1), TODAY.plusDays(500)),
@@ -117,8 +119,9 @@ class ExploreFestivalPinIntegrationTest : IntegrationTestSupport() {
         assertThat(columns.map { it["is_nullable"] }).containsOnly("YES")
     }
 
-    private fun saveFestival(name: String, startsOn: LocalDate?, endsOn: LocalDate?): Festival =
-        festivalRepository.save(
+    private fun saveFestival(name: String, startsOn: LocalDate?, endsOn: LocalDate?): Festival {
+        val classification = FestivalClassification.of(FestivalKind.FESTIVAL, name)
+        return festivalRepository.save(
             Festival(
                 name = name,
                 venue = "$name 장소",
@@ -126,8 +129,11 @@ class ExploreFestivalPinIntegrationTest : IntegrationTestSupport() {
                 endDate = endsOn?.toString(),
                 startsOn = startsOn,
                 endsOn = endsOn,
+                theme = classification.theme,
+                bloomCategory = classification.bloomCategory,
             ),
         )
+    }
 
     private fun saveEditorial(
         festival: Festival,

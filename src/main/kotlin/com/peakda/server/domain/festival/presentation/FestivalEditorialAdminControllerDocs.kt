@@ -77,6 +77,7 @@ interface FestivalEditorialAdminControllerDocs {
         ErrorCode.UNAUTHORIZED,
         ErrorCode.FORBIDDEN,
         ErrorCode.FESTIVAL_NOT_FOUND,
+        ErrorCode.FESTIVAL_MANAGED_AS_LANDMARK,
     )
     @PutMapping("/{festivalId}/editorial")
     fun upsert(
@@ -97,6 +98,7 @@ interface FestivalEditorialAdminControllerDocs {
         ErrorCode.UNAUTHORIZED,
         ErrorCode.FORBIDDEN,
         ErrorCode.FESTIVAL_EDITORIAL_NOT_FOUND,
+        ErrorCode.FESTIVAL_MANAGED_AS_LANDMARK,
     )
     @DeleteMapping("/{festivalId}/editorial")
     fun delete(

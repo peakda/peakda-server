@@ -8,10 +8,13 @@ import com.peakda.server.domain.curation.application.CurationQueryService
 import com.peakda.server.domain.curation.presentation.response.CurationCardResponse
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.application.FestivalDetailProperties
+import com.peakda.server.domain.festival.application.FestivalExposure
 import com.peakda.server.domain.festival.application.FestivalPhase
 import com.peakda.server.domain.festival.entity.FestivalEditorial
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.entity.FestivalKind
+import com.peakda.server.domain.festival.entity.FestivalTheme
+import com.peakda.server.domain.festival.application.FestivalClassification
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
 import com.peakda.server.domain.seasonal.application.BloomBaseDateResolver
@@ -28,6 +31,7 @@ import com.peakda.server.domain.spot.repository.SpotRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.mockingDetails
 import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
@@ -80,7 +84,7 @@ class ExploreServiceTest {
         val festival = festival(701L, "진해 군항제", TODAY.minusDays(1), TODAY.plusDays(4))
         val curation = curationCard()
         `when`(bloomBaseDateResolver.currentBaseDate()).thenReturn(null)
-        `when`(festivalRepository.findOngoing(FestivalKind.FESTIVAL, TODAY, festivalPageable)).thenReturn(listOf(festival))
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(listOf(festival))
         `when`(curationQueryService.cards(curationPageable)).thenReturn(PageImpl(listOf(curation)))
 
         val response = service.explore(USER_ID, category = null, today = TODAY)
@@ -329,7 +333,7 @@ class ExploreServiceTest {
                 landLotAddress = "전라남도 광양시 다압면",
             ),
         )
-        `when`(festivalRepository.findOngoing(FestivalKind.FESTIVAL, TODAY, festivalPageable)).thenReturn(festivals)
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(festivals)
 
         val response = service.festivals(category = null, today = TODAY)
 
@@ -355,7 +359,7 @@ class ExploreServiceTest {
             FestivalEditorial(festivalId = 702L, status = FestivalEditorialStatus.PUBLISHED, pinnedAt = olderPin),
             FestivalEditorial(festivalId = 703L, status = FestivalEditorialStatus.PUBLISHED, pinnedAt = olderPin),
         )
-        `when`(festivalRepository.findOngoing(FestivalKind.FESTIVAL, TODAY, festivalPageable)).thenReturn(festivals)
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(festivals)
         `when`(festivalEditorialRepository.findByStatusAndPinnedAtIsNotNull(FestivalEditorialStatus.PUBLISHED))
             .thenReturn(editorials)
         `when`(festivalEditorialRepository.findByFestivalIdInAndStatus(
@@ -370,22 +374,84 @@ class ExploreServiceTest {
     }
 
     @Test
-    fun `고정 축제는 축제 종류로만 다시 조회해 고정된 트리 명소를 올리지 않는다`() {
+    fun `후보 밖의 고정 축제는 다시 조회하되 탐색 묶음이 없거나 기간 밖이면 올리지 않는다`() {
         val pinnedFestival = festival(801L, "벚꽃 축제", TODAY.minusDays(1), TODAY.plusDays(2))
+        val pinnedMarathon = festival(802L, "국제 마라톤 대회", TODAY.minusDays(1), TODAY.plusDays(2))
+        val pinnedEnded = festival(803L, "매화 축제", TODAY.minusDays(10), TODAY.minusDays(1))
         val pinAt = Instant.parse("2026-04-01T01:00:00Z")
-        val editorials = listOf(
-            FestivalEditorial(festivalId = 801L, status = FestivalEditorialStatus.PUBLISHED, pinnedAt = pinAt),
-            FestivalEditorial(festivalId = 802L, status = FestivalEditorialStatus.PUBLISHED, pinnedAt = pinAt),
-        )
-        `when`(festivalRepository.findOngoing(FestivalKind.FESTIVAL, TODAY, festivalPageable)).thenReturn(emptyList())
+        val editorials = listOf(801L, 802L, 803L).map {
+            FestivalEditorial(festivalId = it, status = FestivalEditorialStatus.PUBLISHED, pinnedAt = pinAt)
+        }
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(emptyList())
         `when`(festivalEditorialRepository.findByStatusAndPinnedAtIsNotNull(FestivalEditorialStatus.PUBLISHED))
             .thenReturn(editorials)
-        `when`(festivalRepository.findByIdInAndKind(listOf(801L, 802L), FestivalKind.FESTIVAL))
-            .thenReturn(listOf(pinnedFestival))
+        `when`(festivalRepository.findAllById(listOf(801L, 802L, 803L)))
+            .thenReturn(listOf(pinnedFestival, pinnedMarathon, pinnedEnded))
         `when`(festivalEditorialRepository.findByFestivalIdInAndStatus(listOf(801L), FestivalEditorialStatus.PUBLISHED))
             .thenReturn(editorials.take(1))
 
         assertThat(service.festivals(null, TODAY).items.map { it.festivalId }).containsExactly(801L)
+    }
+
+    @Test
+    fun `시작 전 축제는 진행 중 축제 뒤에 시작일 가까운 순으로 붙는다`() {
+        val festivals = listOf(
+            festival(701L, "벚꽃 축제", TODAY.minusDays(1), TODAY.plusDays(9)),
+            festival(702L, "수국 축제", TODAY.plusDays(10), TODAY.plusDays(12)),
+            festival(703L, "매화 축제", TODAY.plusDays(1), TODAY.plusDays(20)),
+            festival(704L, "철쭉 축제", TODAY.minusDays(3), TODAY.plusDays(2)),
+        )
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(festivals)
+
+        val items = service.festivals(null, TODAY).items
+
+        assertThat(items.map { it.festivalId }).containsExactly(704L, 701L, 703L, 702L)
+        assertThat(items.map { it.phase }).containsExactly(
+            FestivalPhase.ENDING_SOON,
+            FestivalPhase.ONGOING,
+            FestivalPhase.UPCOMING,
+            FestivalPhase.UPCOMING,
+        )
+    }
+
+    @Test
+    fun `꽃이 아닌 묶음은 묶음 표시 문구를 주고 꽃 카테고리는 비운다`() {
+        val festivals = listOf(
+            festival(701L, "광화문 크리스마스 마켓", TODAY.minusDays(1), TODAY.plusDays(20), kind = FestivalKind.TREE),
+            festival(702L, "정동진 해맞이", TODAY.plusDays(5), TODAY.plusDays(5), kind = FestivalKind.SUNRISE),
+            festival(703L, "서울 빛초롱 축제", TODAY.minusDays(1), TODAY.plusDays(3)),
+            festival(704L, "대관령 눈꽃축제", TODAY.minusDays(1), TODAY.plusDays(4)),
+            festival(705L, "화천 산천어 얼음 축제", TODAY.minusDays(1), TODAY.plusDays(5)),
+        )
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(festivals)
+
+        val items = service.festivals(null, TODAY).items.associateBy { it.festivalId }
+
+        assertThat(items.getValue(701L).theme).isEqualTo(FestivalTheme.TREE)
+        assertThat(items.getValue(701L).displayName).isEqualTo("트리")
+        assertThat(items.getValue(701L).category).isNull()
+        assertThat(items.getValue(702L).displayName).isEqualTo("일출")
+        assertThat(items.getValue(703L).theme).isEqualTo(FestivalTheme.LIGHT)
+        assertThat(items.getValue(703L).displayName).isEqualTo("빛")
+        assertThat(items.getValue(704L).theme).isEqualTo(FestivalTheme.SNOW)
+        assertThat(items.getValue(705L).theme).isEqualTo(FestivalTheme.ICE)
+    }
+
+    @Test
+    fun `일정 미정 행사는 목록 맨 뒤에 시작일 순으로 두고 메인에서는 뺀다`() {
+        val festivals = listOf(
+            festival(701L, "벚꽃 축제", TODAY.minusDays(1), TODAY.plusDays(9)),
+            festival(702L, "미정 매화 축제", TODAY.plusDays(5), null, isDateConfirmed = false),
+            festival(703L, "미정 철쭉 축제", TODAY.minusDays(1), TODAY.plusDays(2), isDateConfirmed = false),
+            festival(704L, "수국 축제", TODAY.plusDays(3), TODAY.plusDays(5)),
+        )
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(festivals)
+        `when`(curationQueryService.cards(curationPageable)).thenReturn(PageImpl(emptyList()))
+
+        val list = service.festivals(null, TODAY).items
+        assertThat(list.map { it.festivalId }).containsExactly(701L, 704L, 703L, 702L)
+        assertThat(list.map { it.isDateConfirmed }).containsExactly(true, true, false, false)
+        assertThat(service.explore(null, null, TODAY).festivals.map { it.festivalId }).containsExactly(701L, 704L)
     }
 
     @Test
@@ -402,7 +468,7 @@ class ExploreServiceTest {
             heroImageUrl = "https://img/hero.jpg",
             status = FestivalEditorialStatus.PUBLISHED,
         )
-        `when`(festivalRepository.findOngoing(FestivalKind.FESTIVAL, TODAY, festivalPageable)).thenReturn(listOf(festival))
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), null, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(listOf(festival))
         `when`(
             festivalEditorialRepository.findByFestivalIdInAndStatus(
                 listOf(701L),
@@ -424,6 +490,7 @@ class ExploreServiceTest {
                 festival(701L, "진해 군항제", TODAY.minusDays(1), TODAY.plusDays(1)),
                 festival(702L, "광양 매화 축제", TODAY.minusDays(1), TODAY.plusDays(2)),
             ),
+            category = BloomCategory.CHERRY,
         )
         `when`(bloomBaseDateResolver.currentBaseDate()).thenReturn(BASE_DATE)
         `when`(
@@ -499,8 +566,8 @@ class ExploreServiceTest {
         stubFestivalAndCuration()
     }
 
-    private fun stubFestivalAndCuration(festivals: List<Festival> = emptyList()) {
-        `when`(festivalRepository.findOngoing(FestivalKind.FESTIVAL, TODAY, festivalPageable)).thenReturn(festivals)
+    private fun stubFestivalAndCuration(festivals: List<Festival> = emptyList(), category: BloomCategory? = null) {
+        `when`(festivalRepository.findExploreCandidates(TODAY, TODAY.plusDays(14), category, FestivalExposure.PUBLIC, festivalPageable)).thenReturn(festivals)
         `when`(curationQueryService.cards(curationPageable)).thenReturn(PageImpl(emptyList()))
     }
 
@@ -560,7 +627,10 @@ class ExploreServiceTest {
         endsOn: LocalDate?,
         roadAddress: String? = null,
         landLotAddress: String? = null,
+        kind: FestivalKind = FestivalKind.FESTIVAL,
+        isDateConfirmed: Boolean = true,
     ): Festival {
+        val classification = FestivalClassification.of(kind, name)
         val festival = Festival(
             name = name,
             venue = "축제장",
@@ -573,9 +643,125 @@ class ExploreServiceTest {
             latitude = 35.15,
             longitude = 128.66,
             homepageUrl = "https://festival.example/$id",
+            kind = kind,
+            theme = classification.theme,
+            bloomCategory = classification.bloomCategory,
+            isDateConfirmed = isDateConfirmed,
         )
         ReflectionTestUtils.setField(festival, "id", id)
         return festival
+    }
+
+    @Test
+    fun `지난 축제는 연도와 달을 빼면 최근 1년 안에서 가장 최근 연도와 달을 고른다`() {
+        val windowFrom = TODAY.minusYears(1)
+        val windowTo = TODAY.minusDays(1)
+        val pageRequest = PageRequest(page = 0, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(windowFrom, windowTo, FestivalExposure.PUBLIC)).thenReturn(listOf(2026, 2025))
+        `when`(festivalRepository.findExploreEndedMonths(LocalDate.of(2026, 1, 1), windowTo, FestivalExposure.PUBLIC)).thenReturn(listOf(3, 1))
+        `when`(
+            festivalRepository.findExploreEnded(LocalDate.of(2026, 3, 1), windowTo, FestivalExposure.PUBLIC, pageRequest.toPageable()),
+        ).thenReturn(
+            PageImpl(
+                listOf(festival(951L, "제5회 광양 매화 축제", LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 20)).apply { seriesId = 31L }),
+                pageRequest.toPageable(),
+                1,
+            ),
+        )
+
+        val past = service.pastFestivals(year = null, month = null, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(past.years).containsExactly(2026, 2025)
+        assertThat(past.months).containsExactly(3, 1)
+        assertThat(past.year).isEqualTo(2026)
+        assertThat(past.month).isEqualTo(3)
+        assertThat(past.items.totalElements).isEqualTo(1)
+        val item = past.items.content.single()
+        assertThat(item.festivalId).isEqualTo(951L)
+        assertThat(item.phase).isEqualTo(FestivalPhase.ENDED)
+        assertThat(item.festivalSeriesId).isEqualTo(31L)
+        assertThat(item.displayName).isEqualTo("매화")
+    }
+
+    @Test
+    fun `지난 축제의 연도와 달을 고르면 1년 범위로 잘라서 조회한다`() {
+        val pageRequest = PageRequest(page = 1, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(TODAY.minusYears(1), TODAY.minusDays(1), FestivalExposure.PUBLIC)).thenReturn(listOf(2026, 2025))
+        `when`(festivalRepository.findExploreEndedMonths(TODAY.minusYears(1), LocalDate.of(2025, 12, 31), FestivalExposure.PUBLIC)).thenReturn(listOf(12, 4))
+        `when`(
+            festivalRepository.findExploreEnded(TODAY.minusYears(1), LocalDate.of(2025, 4, 30), FestivalExposure.PUBLIC, pageRequest.toPageable()),
+        ).thenReturn(PageImpl(emptyList(), pageRequest.toPageable(), 0))
+
+        val past = service.pastFestivals(year = 2025, month = 4, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(past.months).containsExactly(12, 4)
+        assertThat(past.year).isEqualTo(2025)
+        assertThat(past.month).isEqualTo(4)
+        verify(festivalRepository).findExploreEnded(TODAY.minusYears(1), LocalDate.of(2025, 4, 30), FestivalExposure.PUBLIC, pageRequest.toPageable())
+    }
+
+    @Test
+    fun `지난 축제에서 달만 고르면 1년 안의 가장 최근 그 달을 조회한다`() {
+        val pageRequest = PageRequest(page = 0, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(TODAY.minusYears(1), TODAY.minusDays(1), FestivalExposure.PUBLIC)).thenReturn(listOf(2026, 2025))
+        `when`(festivalRepository.findExploreEndedMonths(TODAY.minusYears(1), LocalDate.of(2025, 12, 31), FestivalExposure.PUBLIC)).thenReturn(listOf(11))
+        `when`(
+            festivalRepository.findExploreEnded(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 11, 30), FestivalExposure.PUBLIC, pageRequest.toPageable()),
+        ).thenReturn(PageImpl(emptyList(), pageRequest.toPageable(), 0))
+
+        val past = service.pastFestivals(year = null, month = 11, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(past.year).isEqualTo(2025)
+        assertThat(past.month).isEqualTo(11)
+        verify(festivalRepository).findExploreEnded(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 11, 30), FestivalExposure.PUBLIC, pageRequest.toPageable())
+    }
+
+    @Test
+    fun `종료일이 없는 트리는 진행 중으로 목록에 남되 다른 진행 중 축제 뒤에 온다`() {
+        val festivals = listOf(
+            festival(701L, "종료 미정 트리", TODAY.minusDays(20), null, kind = FestivalKind.TREE),
+            festival(702L, "벚꽃 하루 축제", TODAY.minusDays(1), null),
+            festival(703L, "벚꽃 축제", TODAY.minusDays(1), TODAY.plusDays(10)),
+            festival(704L, "수국 축제", TODAY.plusDays(3), TODAY.plusDays(5)),
+        )
+        stubFestivalAndCuration(festivals)
+
+        val items = service.festivals(null, TODAY).items
+
+        assertThat(items.map { it.festivalId }).containsExactly(703L, 701L, 704L)
+        assertThat(items[1].phase).isEqualTo(FestivalPhase.ONGOING)
+        assertThat(items[1].endsInDays).isNull()
+    }
+
+    @Test
+    fun `탐색 홈은 날짜 미정 행사를 빼되 종료일만 미정인 트리는 확정 축제 뒤에 넣는다`() {
+        val tree = festival(701L, "종료 미정 트리", TODAY.minusDays(20), null, kind = FestivalKind.TREE)
+            .apply { isDateConfirmed = false }
+        val unconfirmed = festival(702L, "벚꽃 축제", TODAY.minusDays(1), TODAY.plusDays(3)).apply { isDateConfirmed = false }
+        val upcoming = festival(703L, "수국 축제", TODAY.plusDays(3), TODAY.plusDays(5))
+        stubFestivalAndCuration(listOf(tree, unconfirmed, upcoming))
+
+        val home = service.explore(null, null, TODAY).festivals
+
+        assertThat(home.map { it.festivalId }).containsExactly(703L, 701L)
+        assertThat(home.last().phase).isEqualTo(FestivalPhase.ONGOING)
+    }
+
+    @Test
+    fun `1년 범위 밖의 달이나 끝난 축제가 없으면 빈 목록을 준다`() {
+        val pageRequest = PageRequest(page = 0, size = 20)
+        `when`(festivalRepository.findExploreEndedYears(TODAY.minusYears(1), TODAY.minusDays(1), FestivalExposure.PUBLIC)).thenReturn(emptyList())
+
+        val none = service.pastFestivals(year = null, month = null, pageRequest = pageRequest, today = TODAY)
+        val outOfWindow = service.pastFestivals(year = 2024, month = 5, pageRequest = pageRequest, today = TODAY)
+
+        assertThat(none.years).isEmpty()
+        assertThat(none.year).isNull()
+        assertThat(none.month).isNull()
+        assertThat(none.items.content).isEmpty()
+        assertThat(outOfWindow.months).isEmpty()
+        assertThat(outOfWindow.items.content).isEmpty()
+        assertThat(mockingDetails(festivalRepository).invocations.map { it.method.name }).doesNotContain("findExploreEnded")
     }
 
     private fun curationCard(): CurationCardResponse = CurationCardResponse(

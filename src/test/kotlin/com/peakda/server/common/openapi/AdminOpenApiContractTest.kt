@@ -40,14 +40,34 @@ class AdminOpenApiContractTest : IntegrationTestSupport() {
             .allSatisfy { assertThat(parameterNames[it]).contains("size") }
     }
 
-    private fun adminDocument(): JsonNode {
+    @Test
+    fun `카드뉴스 중첩 타입은 요청과 응답마다 다른 스키마 이름을 쓴다`() {
+        val schemas = document("99-all").path("components").path("schemas")
+        fun itemsOf(schema: String, field: String) =
+            schemas.path(schema).path("properties").path(field).path("items").path("\$ref").asText().substringAfterLast('/')
+        fun fieldsOf(schema: String) = schemas.path(schema).path("properties").properties().map { it.key }
+
+        assertThat(itemsOf("SaveCardNewsRequest", "spots")).isEqualTo("SaveCardNewsSpotRequest")
+        assertThat(itemsOf("SaveCardNewsRequest", "partnerLinks")).isEqualTo("SaveCardNewsPartnerLinkRequest")
+        assertThat(fieldsOf(itemsOf("CardNewsAdminDetailResponse", "spots"))).contains("name", "visible", "region")
+        assertThat(fieldsOf(itemsOf("CardNewsAdminDetailResponse", "slides"))).contains("imageKey", "imagePreviewUrl")
+        assertThat(fieldsOf(itemsOf("CardNewsAdminDetailResponse", "partnerLinks"))).contains("url", "active")
+        assertThat(fieldsOf(itemsOf("CardNewsDetailResponse", "slides"))).contains("order", "imageUrl")
+        assertThat(fieldsOf(itemsOf("CardNewsDetailResponse", "partnerLinks"))).contains("goPath")
+        assertThat(schemas.path("CardNewsFeaturedResponse").path("properties").has("spots")).isTrue()
+        assertThat(fieldsOf("CardNewsChipResponse")).contains("chipOrder", "name")
+    }
+
+    private fun adminDocument(): JsonNode = document("13-admin")
+
+    private fun document(group: String): JsonNode {
         val mockMvc = MockMvcBuilders.webAppContextSetup(context).build()
         val body = mockMvc.perform(
-            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v3/api-docs/13-admin"),
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v3/api-docs/$group"),
         ).andReturn().response.contentAsString
         // 관리자 화면이 dev 반영 전에도 같은 문서로 타입을 만들 수 있도록 빌드 디렉터리에 남긴다.
         Files.createDirectories(Path.of("build/openapi"))
-        Files.writeString(Path.of("build/openapi/13-admin.json"), body)
+        Files.writeString(Path.of("build/openapi/$group.json"), body)
         return objectMapper.readTree(body)
     }
 }

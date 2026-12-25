@@ -126,10 +126,9 @@ app:
     signup-token-validity-in-seconds: 900
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
-  # 백오피스에서 시작한 소셜 로그인이 돌아갈 첫 화면. 분리한 관리자 화면으로 전환할 때 절대 주소로 바꾼다.
+  # 관리자 화면에서 시작한 소셜 로그인이 돌아갈 첫 화면. 빠지면 엉뚱한 곳으로 보내지 않도록 기본값 없이 기동을 막는다.
   admin:
-    base-url: ${ADMIN_BASE_URL:/admin/index.html}
-    web-base-url: ${ADMIN_WEB_BASE_URL:}
+    web-base-url: ${ADMIN_WEB_BASE_URL}
   oauth2:
     redirect-uri: ${OAUTH2_REDIRECT_URI}
     app:
@@ -166,6 +165,8 @@ app:
     presigned-url-ttl-seconds: ${STORAGE_PRESIGNED_URL_TTL_SECONDS:604800}
     # CDN 공개 base URL. 설정하면 이미지 URL 이 만료 없는 고정 주소가 되고, 비우면 presigned 로 폴백한다.
     public-base-url: ${STORAGE_PUBLIC_BASE_URL:}
+    # 개인정보가 담긴 파일(겨울 이벤트 응모 캡처)을 두는 버킷. 비어 있으면 응모를 받지 않는다.
+    private-bucket: ${STORAGE_PRIVATE_BUCKET:}
 
 external:
   data-go-kr:
@@ -295,6 +296,9 @@ external:
       notice-dispatch: { fixed-delay: 30s, enabled: true }
       launch-alert-dispatch: { fixed-delay: 30s, enabled: true }
       device-token-cleanup: { cron: "0 30 3 * * *", enabled: true }
+    winter:
+      notification-dispatch: { fixed-delay: 60s, enabled: true }
+      coupon-cleanup: { cron: "0 10 * * * *", enabled: true }
 
 peakda:
   attraction:
@@ -327,10 +331,16 @@ peakda:
     favorite:
       banner-lead-days: 7
       photo-limit: 4
+  winter-event:
+    ends-at: 2027-02-28T15:00:00Z # 한국 시간 2027-03-01 00:00
+    backfill-from: 2026-11-30T15:00:00Z # 한국 시간 2026-12-01 00:00
+    remind-at: 2027-02-25T01:00:00Z # 한국 시간 2027-02-25 10:00
+    coupon-retention: 29d
   explore:
     peak-now-size: 10
     next-week-size: 5
     festival-size: 10
+    festival-lookahead-days: 14
     festival-candidate-size: 200
     curation-size: 5
   timing:

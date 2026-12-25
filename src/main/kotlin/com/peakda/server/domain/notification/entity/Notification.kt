@@ -13,7 +13,7 @@ import jakarta.persistence.Table
 import java.time.Instant
 
 /**
- * 사용자 알림(P3-1, SCR-012~012c). 4종(TIMING/FOLLOW/REACTION/NOTICE)을 단일 테이블에 적재하고
+ * 사용자 알림(P3-1, SCR-012~012c). 5종(TIMING/FOLLOW/REACTION/NOTICE/FLOWER)을 단일 테이블에 적재하고
  * 세그먼트(탭)별 조회·읽음 처리를 지원한다. 공지 라우팅은 [linkType]/[linkUrl]/[targetId] 메타로 클라가 분기한다 (결정 E).
  */
 @Entity

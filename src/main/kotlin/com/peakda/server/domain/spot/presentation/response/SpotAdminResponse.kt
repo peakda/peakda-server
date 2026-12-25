@@ -2,6 +2,7 @@ package com.peakda.server.domain.spot.presentation.response
 
 import com.peakda.server.domain.spot.application.SpotAdminView
 import com.peakda.server.domain.spot.entity.SpotType
+import com.peakda.server.domain.spot.entity.WinterCategory
 import io.swagger.v3.oas.annotations.media.Schema
 
 @Schema(description = "관리자 명소 노출 관리 항목")
@@ -35,6 +36,9 @@ data class SpotAdminResponse(
 
     @field:Schema(description = "소분류가 제외 분류 설정에 들어 있는지", example = "false")
     val categoryExcluded: Boolean,
+
+    @field:Schema(description = "겨울 명소 구분. 겨울 명소가 아니면 빈 배열", example = "[\"TREE\"]")
+    val winterCategories: List<WinterCategory>,
 ) {
     companion object {
         fun from(view: SpotAdminView): SpotAdminResponse = SpotAdminResponse(
@@ -48,6 +52,7 @@ data class SpotAdminResponse(
             contentTypeCode = view.contentTypeCode,
             categoryCodes = view.categoryCodes,
             categoryExcluded = view.categoryExcluded,
+            winterCategories = view.winterCategories,
         )
     }
 }

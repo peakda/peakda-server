@@ -121,7 +121,7 @@ class AdminDetailApiContractTest : IntegrationTestSupport() {
         fixTimestamps("plants", plant)
 
         val updated = ok(
-            // 백오피스 화면(plants.js)이 보내는 모양 그대로: 이름·정렬·상태·카테고리·도감 항목·계절 전체.
+            // 관리자 화면(peakda-admin 식물 검수)이 보내는 모양 그대로: 이름·정렬·상태·카테고리·도감 항목·계절 전체.
             patch("$PLANTS/$plant").json(
                 """{"name":"응답검증식물-$suffix","sortOrder":3,"status":"ACTIVE","bloomCategory":null,"collectionFlower":"TULIP","seasons":["AUTUMN_WINTER","SPRING"]}""",
             ),
@@ -130,7 +130,7 @@ class AdminDetailApiContractTest : IntegrationTestSupport() {
         val expected = """
             {"id":$plant,"name":"응답검증식물-$suffix","sortOrder":3,"status":"ACTIVE",
              "suggestedByUserId":${admin.id},"suggestedByNickname":"관$suffix","approvedAt":null,
-             "bloomCategory":null,"collectionFlower":"TULIP","seasons":["SPRING","AUTUMN_WINTER"],"createdAt":"$AT","updatedAt":"$AT"}
+             "bloomCategory":null,"collectionFlower":"TULIP","flowerKey":null,"seasons":["SPRING","AUTUMN_WINTER"],"createdAt":"$AT","updatedAt":"$AT"}
         """
         assertJson(updated, expected)
 

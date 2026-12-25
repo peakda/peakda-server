@@ -1,8 +1,11 @@
 package com.peakda.server.domain.spot.presentation.response
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.peakda.server.domain.feed.presentation.v2.response.ReactionOverviewResponse
+import com.peakda.server.domain.spot.entity.AffiliateLinkPlatform
 import com.peakda.server.domain.spot.entity.BloomStage
 import com.peakda.server.domain.spot.entity.ContentLinkPlatform
+import com.peakda.server.domain.spot.entity.ContentLinkType
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
 import io.swagger.v3.oas.annotations.media.Schema
@@ -32,6 +35,9 @@ data class SpotRecordResponse(
     @field:Schema(description = "관련 콘텐츠 링크 (없으면 null)")
     val contentLink: ContentLink? = null,
 
+    @field:Schema(description = "제휴 상품 링크 (없으면 null)")
+    val affiliateLink: AffiliateLink? = null,
+
     @field:Schema(description = "기록된 식물 목록")
     val plants: List<PlantSummary>,
 
@@ -52,6 +58,9 @@ data class SpotRecordResponse(
 
     @field:Schema(description = "이모지 리액션 요약 (v2 피드와 동일, 최대 8종)")
     val reactions: ReactionOverviewResponse = ReactionOverviewResponse(emptyList(), false),
+
+    @field:Schema(description = "이번 게시로 새로 채운 겨울 빙고 칸. 없으면 빈 배열", example = "[\"record_tree\", \"record_winter\"]")
+    val completedMissions: List<String> = emptyList(),
 ) {
     @Schema(description = "스팟 요약")
     data class SpotSummary(
@@ -82,6 +91,20 @@ data class SpotRecordResponse(
         val url: String,
         @field:Schema(description = "hostname 으로 분류한 플랫폼. UNSUPPORTED 면 URL 만 노출한다", example = "INSTAGRAM")
         val platform: ContentLinkPlatform,
+        // v1 피드도 이 타입을 쓰므로, 표시를 넣지 않는 v1 응답에는 필드가 나가지 않게 한다.
+        @field:JsonInclude(JsonInclude.Include.NON_NULL)
+        @field:Schema(description = "광고·협찬 표시 — GENERAL(표시 없음)·AD(광고 포함)·SPONSORED(협찬 포함). v1 피드에는 없다", example = "GENERAL")
+        val type: ContentLinkType? = null,
+    )
+
+    @Schema(description = "제휴 상품 링크")
+    data class AffiliateLink(
+        @field:Schema(description = "제휴 상품 링크 URL (스킴 보정된 값)", example = "https://link.coupang.com/a/bXyZ12")
+        val url: String,
+        @field:Schema(description = "hostname 으로 분류한 판매처. UNSUPPORTED 면 URL 만 노출한다", example = "COUPANG")
+        val platform: AffiliateLinkPlatform,
+        @field:Schema(description = "제휴 상품명", example = "캠핑 접이식 의자")
+        val productName: String,
     )
 
     @Schema(description = "사진 항목")

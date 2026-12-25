@@ -48,6 +48,7 @@ class SpotDetailServiceTest {
     private val assembler = mock(SpotRecordResponseAssembler::class.java)
     private val visitTimingService = mock(com.peakda.server.domain.visittiming.application.VisitTimingService::class.java)
 
+    private val winterSpotService = mock(WinterSpotService::class.java)
     private val service = SpotDetailService(
         spotRepository,
         attractionRepository,
@@ -58,6 +59,7 @@ class SpotDetailServiceTest {
         spotFavoriteRepository,
         assembler,
         visitTimingService,
+        winterSpotService,
     )
 
     private val baseDate = LocalDate.of(2026, 3, 30)

@@ -16,6 +16,9 @@ interface BlockRepository : JpaRepository<Block, Long> {
     @Query("select b.blockedId from Block b where b.blockerId = :blockerId")
     fun findBlockedIdsByBlockerId(blockerId: Long): List<Long>
 
+    @Query("select b.blockerId from Block b where b.blockedId = :blockedId")
+    fun findBlockerIdsByBlockedId(blockedId: Long): List<Long>
+
     /** 사용자가 맺은 모든 차단 관계(차단함·차단당함 양방향)를 삭제한다. 계정 탈퇴 시 사용. */
     @Modifying
     @Query("delete from Block b where b.blockerId = :userId or b.blockedId = :userId")

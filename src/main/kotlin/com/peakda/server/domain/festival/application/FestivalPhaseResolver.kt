@@ -10,8 +10,10 @@ object FestivalPhaseResolver {
         endsOn: LocalDate?,
         today: LocalDate,
         endingSoonDays: Long,
+        undecidedEnd: Boolean = false,
     ): FestivalPhase? {
         if (startsOn == null) return null
+        if (undecidedEnd) return if (today.isBefore(startsOn)) FestivalPhase.UPCOMING else FestivalPhase.ONGOING
         val effectiveEndsOn = endsOn ?: startsOn
         return when {
             today.isBefore(startsOn) -> FestivalPhase.UPCOMING

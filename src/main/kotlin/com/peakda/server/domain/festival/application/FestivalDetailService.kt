@@ -6,6 +6,7 @@ import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.entity.FestivalHighlight
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.exception.FestivalNotFoundException
+import com.peakda.server.domain.festival.landmark.application.LandmarkDetailService
 import com.peakda.server.domain.festival.presentation.response.FestivalDetailResponse
 import com.peakda.server.domain.festival.presentation.response.FestivalDetailResponse.FestivalEditorialResponse
 import com.peakda.server.domain.festival.presentation.response.FestivalDetailResponse.FestivalHighlightResponse
@@ -24,6 +25,7 @@ class FestivalDetailService(
     private val festivalRepository: FestivalRepository,
     private val festivalEditorialRepository: FestivalEditorialRepository,
     private val festivalHighlightRepository: FestivalHighlightRepository,
+    private val landmarkDetailService: LandmarkDetailService,
     private val properties: FestivalDetailProperties,
     private val objectKeyUrlResolver: ObjectKeyUrlResolver,
 ) {
@@ -36,13 +38,18 @@ class FestivalDetailService(
             festivalId,
             FestivalEditorialStatus.PUBLISHED,
         )
+        if (!FestivalExposure.isPublic(festival.kind, hasPublishedEditorial = editorial != null)) throw FestivalNotFoundException()
         val highlights = editorial?.id?.let(festivalHighlightRepository::findByFestivalEditorialIdOrderBySortOrderAsc)
             ?: emptyList()
         // 트리·일출 명소는 꽃 타이밍 대상이 아니므로 이름에 꽃 이름이 들어 있어도 꽃 카테고리를 붙이지 않는다.
         val category = if (festival.kind == FestivalKind.FESTIVAL) BloomCategory.ofFestivalName(festival.name) else null
-        val startsOn = festival.startsOn
-        val effectiveEndsOn = FestivalPhaseResolver.effectiveEndsOn(startsOn, festival.endsOn)
-        val phase = FestivalPhaseResolver.resolve(startsOn, festival.endsOn, today, properties.endingSoonDays)
+        val openEnded = festival.kind in FestivalKind.OPEN_ENDED
+        val startsOn = festival.startsOn.takeUnless { openEnded }
+        val endsOn = festival.endsOn.takeUnless { openEnded }
+        val undecidedEnd = festival.hasUndecidedEnd
+        val effectiveEndsOn = FestivalPhaseResolver.effectiveEndsOn(startsOn, endsOn).takeUnless { undecidedEnd }
+        val phase = FestivalPhaseResolver.resolve(startsOn, endsOn, today, properties.endingSoonDays, undecidedEnd)
+            .takeUnless { undecidedEnd && it != FestivalPhase.UPCOMING }
 
         return FestivalDetailResponse(
             festivalId = requireNotNull(festival.id),
@@ -56,13 +63,15 @@ class FestivalDetailService(
             category = category,
             displayName = category?.displayName,
             startsOn = startsOn,
-            endsOn = festival.endsOn,
+            endsOn = endsOn,
             durationDays = if (startsOn == null || effectiveEndsOn == null) {
                 null
             } else {
                 ChronoUnit.DAYS.between(startsOn, effectiveEndsOn).toInt() + 1
             },
             phase = phase,
+            isDateConfirmed = festival.isDateConfirmed,
+            festivalSeriesId = festival.seriesId,
             dDay = if (phase == FestivalPhase.UPCOMING) {
                 ChronoUnit.DAYS.between(today, requireNotNull(startsOn))
             } else {
@@ -74,7 +83,7 @@ class FestivalDetailService(
                 null
             },
             editorial = editorial?.toResponse(highlights),
-        )
+        ).withLandmark(if (festival.kind in FestivalKind.LANDMARKS) landmarkDetailService.find(festivalId, today) else null)
     }
 
     private fun FestivalEditorial.toResponse(

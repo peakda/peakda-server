@@ -14,6 +14,7 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 미니게임 | `play.peakda.com` → Caddy → Cloudflare Workers `play-peakda.peakda.workers.dev`(웹소켓 `/ws` 포함). 게임 코드·배포는 별도 프로젝트 |
 | 관리자 화면 | `admin.peakda.com`·`admin-dev.peakda.com` → Caddy 정적 서빙(`/opt/peakda/admin`). 아래 "관리자 화면" |
 | 새해 일출 이벤트 | `sunrise.peakda.com` → Caddy → `peakda-sunrise` 컨테이너(`/opt/peakda-sunrise`, 별도 compose). 코드·배포는 `peakda/peakda-sunrise` 저장소 |
+| 겨울 이벤트 | `winter.peakda.com` → Caddy → `peakda-winter` 컨테이너(`/opt/peakda-winter`, 별도 compose). 코드·배포는 `peakda/peakda-winter` 저장소. 두 이벤트 앱의 절차는 아래 "이벤트 앱" |
 | 개발 서버 | `api-dev.peakda.com` 블록은 `/opt/peakda-dev/Caddy.public` 에 있고, 운영 배포가 Caddyfile 에 덧붙여 함께 검증한다 |
 | 백업 | 6시간마다 PostgreSQL 덤프·Redis 스냅샷 → `peakda-prod-backup`(30일 보관) |
 | DNS | 가비아 DNS (등록처와 같은 곳) |
@@ -67,6 +68,8 @@ NS=$(oci os ns get --query data --raw-output)
 C=<compartment OCID>
 oci os bucket create -c $C --name peakda-prod-media --public-access-type ObjectRead
 oci os bucket create -c $C --name peakda-prod-backup
+# 겨울 쿠폰 응모 캡처. 공개 접근을 켜지 않는다. 서버 .env 의 STORAGE_PRIVATE_BUCKET 이 비어 있으면 응모 API 가 503 을 준다.
+oci os bucket create -c $C --name peakda-prod-private --public-access-type NoPublicAccess
 oci os object-lifecycle-policy put -bn peakda-prod-backup --force --items \
   '[{"name":"expire-30d","action":"DELETE","timeAmount":30,"timeUnit":"DAYS","isEnabled":true}]'
 # S3 호환 키. 사용자당 2개까지라 이름을 남겨 둔다. secret 은 이때 한 번만 보인다.
@@ -375,6 +378,19 @@ ssh ubuntu@$HOST 'cd /opt/peakda && docker compose up -d app'
 - 탈퇴 때 애플 폐기 호출이 실패하면 `Apple token revoke failed` 로그가 남고 `apple_tokens` 행이 지워지지 않는다
 - `render-env.sh`(1-4)로 `.env` 를 다시 만들면 `APPLE_*` 가 빠진다. 그 뒤에는 2 를 다시 한다
 
+### 이벤트 앱 (sunrise·winter)
+
+각 저장소의 `infra/oci/deploy.sh` 를 로컬에서 실행해 올린다. 메모리 상한은 256MB 씩이고 `peakda` compose 합계와 별도다.
+사용자는 `www.peakda.com/sunrise`·`/winter` 로 들어오고 peakda-front 가 아래 주소로 넘기므로, Caddy 에서 www 로 리다이렉트하지 않는다(무한 반복).
+
+1. 가비아 DNS 에 `<이름>` A 레코드(서버 IP)를 넣는다
+2. `ssh peakda-prod 'sudo install -d -o ubuntu -g ubuntu -m 750 /opt/peakda-<이름>'` 뒤 앱 저장소에서 `infra/oci/deploy.sh`
+3. `Caddyfile` 에 블록이 들어간 커밋을 운영 배포한다. `https://<이름>.peakda.com` 이 열리는지 본다
+
+- 3 이 먼저 나가도 다른 도메인은 그대로 돌고 그 주소만 열리지 않는다. 다만 인증서 발급 재시도 간격이 점점 길어지므로,
+  DNS 를 나중에 넣었다면 `ssh peakda-prod 'docker exec peakda-caddy caddy reload --force --config /etc/caddy/Caddyfile'` 로 바로 다시 받는다
+- 되돌리기는 앱 저장소에서 이전 커밋을 다시 배포한다. 운영 배포가 일주일 넘은 이미지를 지우므로 서버의 이전 이미지에 기대지 않는다
+
 ### 관리자 화면 (peakda-admin)
 
 관리자 화면은 `peakda/peakda-admin` 저장소의 정적 빌드다. 같은 Caddy 가 `admin.peakda.com`(prod)·`admin-dev.peakda.com`(dev)으로
@@ -414,8 +430,7 @@ rm ~/.ssh/peakda_admin_prod ~/.ssh/peakda_admin_dev   # GitHub 에만 남긴다
    prod(`/opt/peakda/.env`)에는 `https://admin.peakda.com`, dev(`/opt/peakda-dev/.env`)에는 `https://admin-dev.peakda.com`.
    dev `.env` 는 값이 작은따옴표로 묶여 있으니 따옴표 안에 넣는다
 5. 관리자 화면에서 시작한 로그인(`client=admin-web`)이 돌아갈 곳을 `ADMIN_WEB_BASE_URL` 로 넣고 앱을 다시 띄운다.
-   서버가 그리는 기존 백오피스(`client=admin`)는 `ADMIN_BASE_URL`(기본 `/admin/index.html`)로 돌아가므로 두 화면을 함께 쓸 수 있다.
-   `ADMIN_WEB_BASE_URL` 이 비어 있으면 기존 백오피스로 돌아간다. `ADMIN_BASE_URL=` 처럼 빈 값으로 두면 앱이 뜨지 않는다
+   prod 는 `render-env.sh` 가 `https://admin.peakda.com/` 을 넣는다. 값이 없으면 앱이 뜨지 않으므로 dev 는 직접 넣는다
 
 ```sh
 ssh ubuntu@$HOST "cd /opt/peakda && grep -q '^ADMIN_WEB_BASE_URL=' .env || echo 'ADMIN_WEB_BASE_URL=https://admin.peakda.com/' >> .env"
@@ -430,7 +445,7 @@ ssh ubuntu@$HOST 'cd /opt/peakda/admin/prod && ls -1t releases'   # 이전 SHA �
 ssh ubuntu@$HOST 'cd /opt/peakda/admin/prod && ln -sfn releases/<이전 SHA> current.new && mv -T current.new current'
 ```
 
-- `render-env.sh`(1-4)로 `.env` 를 다시 만들면 `ADMIN_WEB_BASE_URL` 과 덧붙인 CORS 주소가 빠진다. 그 뒤에는 4·5 를 다시 한다
+- `render-env.sh`(1-4)로 `.env` 를 다시 만들면 덧붙인 CORS 주소가 빠진다. 그 뒤에는 4 를 다시 한다
 
 ### 백업 복원
 

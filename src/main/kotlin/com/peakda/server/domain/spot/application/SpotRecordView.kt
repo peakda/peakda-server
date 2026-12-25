@@ -1,7 +1,11 @@
 package com.peakda.server.domain.spot.application
 
+import com.peakda.server.domain.collection.entity.CollectionFlower
+import com.peakda.server.domain.spot.entity.AffiliateLinkPlatform
 import com.peakda.server.domain.spot.entity.BloomStage
 import com.peakda.server.domain.spot.entity.ContentLinkPlatform
+import com.peakda.server.domain.spot.entity.ContentLinkType
+import com.peakda.server.domain.spot.entity.FlowerKey
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
 import java.time.Instant
@@ -22,6 +26,7 @@ data class SpotRecordView(
     val createdAt: Instant,
     val updatedAt: Instant,
     val legacyReactions: LegacyReactionOverview,
+    val affiliateLink: AffiliateLinkView? = null,
 )
 
 data class SpotView(
@@ -33,9 +38,22 @@ data class SpotView(
 )
 
 data class UserView(val id: Long, val nickname: String, val profileImageUrl: String?)
-data class PlantView(val id: Long, val name: String)
-data class ContentLinkView(val url: String, val platform: ContentLinkPlatform)
-data class PhotoView(val objectKey: String, val url: String, val sortOrder: Int, val variants: Map<String, String>)
+data class PlantView(
+    val id: Long,
+    val name: String,
+    val collectionFlower: CollectionFlower? = null,
+    val flowerKey: FlowerKey? = null,
+)
+data class ContentLinkView(val url: String, val platform: ContentLinkPlatform, val type: ContentLinkType? = null)
+data class AffiliateLinkView(val url: String, val platform: AffiliateLinkPlatform, val productName: String)
+data class PhotoView(
+    val objectKey: String,
+    val url: String,
+    val sortOrder: Int,
+    val variants: Map<String, String>,
+    val width: Int? = null,
+    val height: Int? = null,
+)
 
 data class LegacyReactionOverview(
     val counts: List<LegacyReactionCount>,

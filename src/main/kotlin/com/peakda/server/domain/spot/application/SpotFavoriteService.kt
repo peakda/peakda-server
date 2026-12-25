@@ -18,12 +18,14 @@ class SpotFavoriteService(
     private val spotFavoriteRepository: SpotFavoriteRepository,
     private val spotRepository: SpotRepository,
     private val spotFavoriteListAssembler: SpotFavoriteListAssembler,
+    private val missionTracker: SpotMissionTracker,
 ) {
 
     fun add(userId: Long, spotId: Long, today: LocalDate): SpotFavoriteResponse {
         val spot = spotRepository.findById(spotId).orElseThrow { SpotNotFoundException() }
         // ON CONFLICT DO NOTHING — 이미 찜한 스팟이면 무시되어 동시 요청에서도 단일 행이 보장된다.
         spotFavoriteRepository.insertIfAbsent(userId, spotId)
+        missionTracker.onFavoriteAdded(userId, spotId)
         val favorite = requireNotNull(spotFavoriteRepository.findByUserIdAndSpotId(userId, spotId))
         return assembleSingle(favorite, spot, today)
     }

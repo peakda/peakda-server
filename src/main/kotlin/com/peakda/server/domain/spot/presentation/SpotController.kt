@@ -10,6 +10,7 @@ import com.peakda.server.domain.spot.application.SpotDetailService
 import com.peakda.server.domain.spot.application.SpotMatcher
 import com.peakda.server.domain.spot.application.SpotPreviewService
 import com.peakda.server.domain.spot.application.SpotService
+import com.peakda.server.domain.spot.application.WinterSpotService
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotType
 import com.peakda.server.domain.spot.presentation.request.SpotMatchRequest
@@ -29,6 +30,7 @@ class SpotController(
     private val spotService: SpotService,
     private val spotDetailService: SpotDetailService,
     private val spotPreviewService: SpotPreviewService,
+    private val winterSpotService: WinterSpotService,
 ) : SpotControllerDocs {
 
     @RecordLocationUsage(service = LocationServiceType.SPOT_MATCH)
@@ -81,5 +83,6 @@ class SpotController(
         name = name,
         address = address,
         attractionId = attractionId,
+        bloomInputRequired = winterSpotService.isBloomInputRequired(requireNotNull(id)),
     )
 }

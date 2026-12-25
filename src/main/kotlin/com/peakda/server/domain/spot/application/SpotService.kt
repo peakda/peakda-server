@@ -22,6 +22,9 @@ class SpotService(
     fun getById(id: Long): Spot =
         spotRepository.findById(id).orElseThrow { SpotNotFoundException() }
 
+    @Transactional(readOnly = true)
+    fun isVisible(id: Long): Boolean = spotRepository.existsByIdAndVisibleTrue(id)
+
     @Transactional
     fun findOrCreateForAttraction(attraction: Attraction): Spot {
         val attractionId = requireNotNull(attraction.id) { "attraction.id must not be null" }
@@ -35,6 +38,17 @@ class SpotService(
             longitude = requireNotNull(attraction.longitude) { "attraction.longitude must not be null" },
         )
         return spotRepository.save(newSpot)
+    }
+
+    /** 새로 만들지 않고 [input] 이 가리키는 기존 스팟만 찾는다. */
+    @Transactional(readOnly = true)
+    fun findExisting(input: SpotResolveInput): Spot? {
+        input.existingSpotId?.let { return spotRepository.findById(it).orElse(null) }
+        return when (input.type) {
+            SpotType.ATTRACTION -> input.attractionId?.let { spotRepository.findByTypeAndAttractionId(SpotType.ATTRACTION, it) }
+            SpotType.LOCAL -> input.kakaoPlaceId?.takeIf { it.isNotBlank() }
+                ?.let { spotRepository.findByTypeAndKakaoPlaceId(SpotType.LOCAL, it) }
+        }
     }
 
     @Transactional

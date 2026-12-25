@@ -28,4 +28,27 @@ class MidForecastRegionResolverTest {
         assertThat(MidForecastRegionResolver.resolve(null, null)).isNull()
         assertThat(MidForecastRegionResolver.resolve("99", "99110")).isNull()
     }
+
+    @Test
+    fun `주소의 시도 이름으로 중기예보 구역을 정하고 강원은 시군까지 본다`() {
+        assertThat(MidForecastRegionResolver.resolveByAddress("제주 서귀포시")).isEqualTo("JEJU")
+        assertThat(MidForecastRegionResolver.resolveByAddress("제주특별자치도 서귀포시 성산읍 일출로 284-12")).isEqualTo("JEJU")
+        assertThat(MidForecastRegionResolver.resolveByAddress("경상북도 포항시 남구")).isEqualTo("GYEONGBUK")
+        assertThat(MidForecastRegionResolver.resolveByAddress("경기 광주시 남한산성면")).isEqualTo("GYEONGGI")
+        assertThat(MidForecastRegionResolver.resolveByAddress("강원특별자치도 강릉시 강동면")).isEqualTo("GANGWON_YEONGDONG")
+        assertThat(MidForecastRegionResolver.resolveByAddress("강원 춘천시")).isEqualTo("GANGWON_YEONGSEO")
+        assertThat(MidForecastRegionResolver.resolveByAddress("전남광주통합특별시 북구")).isEqualTo("GWANGJU")
+        assertThat(MidForecastRegionResolver.resolveByAddress("전남광주통합특별시 여수시")).isEqualTo("JEONNAM")
+    }
+
+    @Test
+    fun `주소에서 시도나 강원 시군을 알 수 없으면 구역을 정하지 않는다`() {
+        assertThat(MidForecastRegionResolver.resolveByAddress("강원")).isNull()
+        assertThat(MidForecastRegionResolver.resolveByAddress("성산읍 일출로 284-12")).isNull()
+        listOf("광주시 남한산성면", "세종대로 110", "서울숲길 1", "강원 영동", "충청").forEach {
+            assertThat(MidForecastRegionResolver.resolveByAddress(it)).describedAs(it).isNull()
+        }
+        assertThat(MidForecastRegionResolver.resolveByAddress(" ")).isNull()
+        assertThat(MidForecastRegionResolver.resolveByAddress(null)).isNull()
+    }
 }

@@ -25,7 +25,7 @@ data class CollectionSummaryResponse(
     @field:Schema(description = "도감 칸. 계절 순 고정 순서")
     val items: List<Item>,
 ) {
-    @Schema(description = "도감 칸")
+    @Schema(name = "CollectionItem", description = "도감 칸")
     data class Item(
         @field:Schema(description = "꽃 키", example = "CHERRY")
         val flower: CollectionFlower,

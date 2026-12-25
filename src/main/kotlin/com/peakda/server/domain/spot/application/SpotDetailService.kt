@@ -42,6 +42,7 @@ class SpotDetailService(
     private val spotFavoriteRepository: SpotFavoriteRepository,
     private val spotRecordResponseAssembler: SpotRecordResponseAssembler,
     private val visitTimingService: VisitTimingService,
+    private val winterSpotService: WinterSpotService,
 ) {
 
     @Transactional(readOnly = true)
@@ -70,6 +71,7 @@ class SpotDetailService(
             recordCount = recordCount,
             recordPreview = recordPreview,
             favorite = resolveFavorite(spotId, userId),
+            bloomInputRequired = winterSpotService.isBloomInputRequired(spotId),
         )
     }
 

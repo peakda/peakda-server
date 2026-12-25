@@ -6,11 +6,14 @@ import com.peakda.server.common.page.PageResponse
 import com.peakda.server.common.security.principal.PrincipalDetails
 import com.peakda.server.domain.feed.application.EmojiCatalog
 import com.peakda.server.domain.feed.application.FeedReactionService
+import com.peakda.server.domain.feed.application.FeedReactionUserService
 import com.peakda.server.domain.feed.application.FeedService
 import com.peakda.server.domain.feed.application.InvalidEmojiException
 import com.peakda.server.domain.feed.application.ReactionOverview
 import com.peakda.server.domain.feed.application.ReactionState
 import com.peakda.server.domain.feed.application.ReactionTally
+import com.peakda.server.domain.feed.application.ReactionUser
+import com.peakda.server.domain.feed.application.EmojiDefinition
 import com.peakda.server.domain.feed.presentation.FeedController
 import com.peakda.server.domain.spot.application.ContentLinkView
 import com.peakda.server.domain.spot.application.LegacyReactionOverview
@@ -50,6 +53,7 @@ import java.time.LocalDate
 class FeedApiContractTest {
     private val feedService = Mockito.mock(FeedService::class.java)
     private val reactionService = Mockito.mock(FeedReactionService::class.java)
+    private val reactionUserService = Mockito.mock(FeedReactionUserService::class.java)
     private val catalog = EmojiCatalog()
     private val user = Mockito.mock(User::class.java)
     private val principal = Mockito.mock(PrincipalDetails::class.java)
@@ -80,6 +84,7 @@ class FeedApiContractTest {
         val v2 = FeedV2Controller(
             feedService,
             reactionService,
+            reactionUserService,
             Mockito.mock(com.peakda.server.domain.notification.application.FlowerAlertSubscriptionService::class.java),
         )
         mvc = MockMvcBuilders.standaloneSetup(v1, v2)
@@ -173,6 +178,33 @@ class FeedApiContractTest {
         updatedAt = Instant.parse("2026-04-12T08:30:00Z"),
         legacyReactions = LegacyReactionOverview(emptyList(), emptySet()),
     )
+
+    @Test
+    fun `v2 reaction users returns one row per person with every emoji they left`() {
+        Mockito.`when`(reactionUserService.list(1024L, 7L, com.peakda.server.common.page.PageRequest(page = 0, size = 20))).thenReturn(
+            PageResponse(
+                listOf(
+                    ReactionUser(
+                        userId = 42L,
+                        nickname = "꽃구경러",
+                        profileImageUrl = null,
+                        emojis = listOf(EmojiDefinition("u:2764-fe0f", "❤️", "smileys"), EmojiDefinition("u:1f338", "🌸", "nature")),
+                        following = true,
+                    ),
+                ),
+                0, 20, 1, 1, false,
+            ),
+        )
+
+        mvc.perform(get("/api/v2/feed/1024/reactions/users").header("X-Test-Auth", "user"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.totalElements").value(1))
+            .andExpect(jsonPath("$.data.content[0].userId").value(42))
+            .andExpect(jsonPath("$.data.content[0].nickname").value("꽃구경러"))
+            .andExpect(jsonPath("$.data.content[0].emojis[0].key").value("u:2764-fe0f"))
+            .andExpect(jsonPath("$.data.content[0].emojis[1].emoji").value("🌸"))
+            .andExpect(jsonPath("$.data.content[0].following").value(true))
+    }
 
     private class PrincipalResolver(private val principal: PrincipalDetails) : HandlerMethodArgumentResolver {
         override fun supportsParameter(parameter: MethodParameter): Boolean = parameter.parameterType == PrincipalDetails::class.java

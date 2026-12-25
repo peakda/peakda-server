@@ -37,8 +37,11 @@ class SpotRecordPhotoAuthorizationRegressionTest {
         mock(SpotRecordPlantRepository::class.java),
         mock(PlantRepository::class.java),
         spots,
+        mock(WinterSpotService::class.java),
         SpotRecordPhotoAccessService(uploads, photos, storage, records, deletions),
         mock(SpotRecordResponseAssembler::class.java),
+        mock(org.springframework.context.ApplicationEventPublisher::class.java),
+        mock(SpotMissionTracker::class.java),
     )
     private val record = SpotRecord(spotId = 10L, userId = 1L, status = SpotRecordStatus.DRAFT).apply {
         ReflectionTestUtils.setField(this, "id", 100L)

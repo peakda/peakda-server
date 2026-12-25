@@ -20,6 +20,7 @@ import com.peakda.server.domain.spot.repository.PlantRepository
 import com.peakda.server.domain.spot.repository.SpotRecordPhotoRepository
 import com.peakda.server.domain.spot.repository.SpotRecordPlantRepository
 import com.peakda.server.domain.spot.repository.SpotRecordRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -33,13 +34,16 @@ class SpotRecordService(
     private val spotRecordPlantRepository: SpotRecordPlantRepository,
     private val plantRepository: PlantRepository,
     private val spotService: SpotService,
+    private val winterSpotService: WinterSpotService,
     private val photoAccess: SpotRecordPhotoAccessService,
     private val responseAssembler: SpotRecordResponseAssembler,
+    private val eventPublisher: ApplicationEventPublisher,
+    private val missionTracker: SpotMissionTracker,
 ) {
 
     fun create(command: CreateSpotRecordCommand): SpotRecordResponse {
         if (command.status == SpotRecordStatus.HIDDEN) throw SpotRecordInvalidStatusException()
-        val contentLinkUrl = command.contentLinkUrl?.let { SpotRecordContentLinkPolicy.normalize(it) }
+        val links = SpotRecordContentLinkPolicy.resolve(SpotRecordLinks(), command.linkChange)
         validatePlantIds(command.plantIds)
         validatePhotoKeysCount(command.photoKeys.size)
         if (command.status == SpotRecordStatus.PUBLISHED) {
@@ -48,6 +52,7 @@ class SpotRecordService(
                 hasBloomStage = command.bloomStage != null,
                 plantIds = command.plantIds,
                 photoKeys = command.photoKeys,
+                findSpotId = { spotService.findExisting(command.spot)?.id },
             )
         }
 
@@ -61,7 +66,7 @@ class SpotRecordService(
             existingDraft.visitedDate = command.visitedDate
             existingDraft.bloomStage = command.bloomStage
             existingDraft.memo = command.memo
-            existingDraft.applyContentLink(contentLinkUrl)
+            existingDraft.applyLinks(links)
             existingDraft.status = command.status
             existingDraft.publishedAt = if (command.status == SpotRecordStatus.PUBLISHED) now else null
             existingDraft
@@ -75,14 +80,15 @@ class SpotRecordService(
                     memo = command.memo,
                     status = command.status,
                     publishedAt = if (command.status == SpotRecordStatus.PUBLISHED) now else null,
-                ).apply { applyContentLink(contentLinkUrl) }
+                ).apply { applyLinks(links) }
             )
         }
 
         val recordId = requireNotNull(record.id)
         replacePlants(recordId, command.plantIds)
         replacePhotos(recordId, command.userId, command.photoKeys)
-        return responseAssembler.assemble(record, command.userId)
+        val completedMissions = if (record.status == SpotRecordStatus.PUBLISHED) onPublished(record, command.plantIds) else emptyList()
+        return responseAssembler.assemble(record, command.userId).copy(completedMissions = completedMissions)
     }
 
     fun update(command: UpdateSpotRecordCommand): SpotRecordResponse {
@@ -90,7 +96,7 @@ class SpotRecordService(
         command.visitedDate?.let { record.visitedDate = it }
         command.bloomStage?.let { record.bloomStage = it }
         command.memo?.let { record.memo = it.takeIf { value -> value.isNotEmpty() } }
-        command.contentLinkUrl?.let { record.applyContentLink(SpotRecordContentLinkPolicy.normalize(it)) }
+        record.applyLinks(SpotRecordContentLinkPolicy.resolve(record.links(), command.linkChange))
         command.plantIds?.let {
             validatePlantIds(it)
             replacePlants(command.recordId, it)
@@ -116,10 +122,12 @@ class SpotRecordService(
             hasBloomStage = record.bloomStage != null,
             plantIds = plantIds,
             photoKeys = photoKeys,
+            findSpotId = { record.spotId },
         )
         record.status = SpotRecordStatus.PUBLISHED
         record.publishedAt = Instant.now()
-        return responseAssembler.assemble(record, userId)
+        val completedMissions = onPublished(record, plantIds)
+        return responseAssembler.assemble(record, userId).copy(completedMissions = completedMissions)
     }
 
     fun delete(recordId: Long, userId: Long) {
@@ -173,16 +181,28 @@ class SpotRecordService(
         return page.map { record -> summariesById.getValue(requireNotNull(record.id)) }.toPageResponse()
     }
 
+    private fun onPublished(record: SpotRecord, plantIds: List<Long>): List<String> {
+        eventPublisher.publishEvent(
+            SpotRecordPublishedEvent(requireNotNull(record.id), record.userId, requireNotNull(record.visitedDate), plantIds),
+        )
+        return missionTracker.onRecordPublished(record.userId, record.spotId)
+    }
+
     private fun loadOwned(recordId: Long, userId: Long): SpotRecord {
         val record = spotRecordRepository.findByIdForUpdate(recordId) ?: throw SpotRecordNotFoundException()
         if (record.userId != userId) throw SpotRecordForbiddenException()
         return record
     }
 
-    /** 정규화된 URL 을 저장하고 플랫폼을 다시 분류한다. null 이면 링크를 지운다. */
-    private fun SpotRecord.applyContentLink(normalizedUrl: String?) {
-        contentLinkUrl = normalizedUrl
-        contentLinkPlatform = normalizedUrl?.let { SpotRecordContentLinkPolicy.classify(it) }
+    private fun SpotRecord.links() = SpotRecordLinks(contentLinkUrl, contentLinkType, affiliateLinkUrl, affiliateProductName)
+
+    private fun SpotRecord.applyLinks(links: SpotRecordLinks) {
+        contentLinkUrl = links.contentLinkUrl
+        contentLinkPlatform = links.contentLinkUrl?.let { SpotRecordContentLinkPolicy.classify(it) }
+        contentLinkType = links.contentLinkType
+        affiliateLinkUrl = links.affiliateLinkUrl
+        affiliateLinkPlatform = links.affiliateLinkUrl?.let { SpotRecordContentLinkPolicy.classifyAffiliate(it) }
+        affiliateProductName = links.affiliateProductName
     }
 
     private fun validatePlantIds(plantIds: List<Long>) {
@@ -202,10 +222,12 @@ class SpotRecordService(
         hasBloomStage: Boolean,
         plantIds: List<Long>,
         photoKeys: List<String>,
+        findSpotId: () -> Long?,
     ) {
-        if (!hasVisitedDate || !hasBloomStage || plantIds.isEmpty() || photoKeys.isEmpty() || photoKeys.size > 5) {
-            throw SpotRecordInvalidStatusException()
-        }
+        if (!hasVisitedDate || photoKeys.isEmpty() || photoKeys.size > 5) throw SpotRecordInvalidStatusException()
+        if (hasBloomStage && plantIds.isNotEmpty()) return
+        val spotId = findSpotId()
+        if (spotId == null || winterSpotService.isBloomInputRequired(spotId)) throw SpotRecordInvalidStatusException()
     }
 
     private fun replacePlants(recordId: Long, plantIds: List<Long>) {
@@ -218,8 +240,8 @@ class SpotRecordService(
 
     private fun replacePhotos(recordId: Long, userId: Long, photoKeys: List<String>) {
         val existing = spotRecordPhotoRepository.findBySpotRecordIdOrderBySortOrderAsc(recordId)
-        val existingVariantNames = existing.associate { it.objectKey to it.variantNames }
-        val existingKeys = existingVariantNames.keys
+        val existingByKey = existing.associateBy { it.objectKey }
+        val existingKeys = existingByKey.keys
         val nextKeys = photoKeys.toList()
         val nextKeySet = nextKeys.toSet()
         val orphanedKeys = existingKeys - nextKeySet
@@ -228,13 +250,19 @@ class SpotRecordService(
         spotRecordPhotoRepository.deleteBySpotRecordId(recordId)
         spotRecordPhotoRepository.flush()
         nextKeys.forEachIndexed { index, key ->
+            val upload = locked[key]
+            val previous = existingByKey[key]
+            val sized = upload?.takeIf { it.width != null }?.let { it.width to it.height }
+                ?: previous?.let { it.width to it.height }
             spotRecordPhotoRepository.save(
                 SpotRecordPhoto(
                     spotRecordId = recordId,
                     objectKey = key,
                     sortOrder = index + 1,
                     // 잠금을 기다리는 동안 backfill된 목록을 덮어쓰지 않는다. 미등록 legacy만 기존 값을 유지한다.
-                    variantNames = locked[key]?.variantNames ?: existingVariantNames[key],
+                    variantNames = upload?.variantNames ?: previous?.variantNames,
+                    width = sized?.first,
+                    height = sized?.second,
                 )
             )
         }

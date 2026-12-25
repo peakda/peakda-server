@@ -26,6 +26,7 @@ object CurationImagePolicy {
         when (usage) {
             CurationImageUsage.HERO -> webp(width = 1600, height = 900)
             CurationImageUsage.PHOTO -> webp(width = 860, height = 1720)
+            CurationImageUsage.CARD_NEWS -> webp(width = 1080, height = 1350)
         }
 
     fun keyOf(prefix: String, variant: ImageVariant): String =

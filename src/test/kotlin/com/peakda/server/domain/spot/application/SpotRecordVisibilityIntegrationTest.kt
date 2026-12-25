@@ -66,6 +66,7 @@ class SpotRecordVisibilityIntegrationTest : IntegrationTestSupport() {
     @Autowired lateinit var reportAdmin: ReportAdminService
     @Autowired lateinit var uploader: SpotRecordPhotoUploader
     @Autowired lateinit var backfill: SpotRecordPhotoVariantBackfillService
+    @Autowired lateinit var sizeBackfill: SpotRecordPhotoSizeBackfillService
     @Autowired lateinit var transactions: TransactionTemplate
     @Autowired lateinit var mapper: ObjectMapper
     private lateinit var mvc: MockMvc
@@ -79,7 +80,7 @@ class SpotRecordVisibilityIntegrationTest : IntegrationTestSupport() {
         owner = users.saveAndFlush(User(OAuth2LoginType.KAKAO, "visibility-owner", "숨김검증"))
         viewerId = requireNotNull(owner.id)
         spotId = requireNotNull(spots.saveAndFlush(Spot(SpotType.LOCAL, name = "숨김 테스트", latitude = 37.0, longitude = 127.0)).id)
-        mvc = MockMvcBuilders.standaloneSetup(SpotRecordController(uploader, service), SpotRecordAdminController(admin, backfill))
+        mvc = MockMvcBuilders.standaloneSetup(SpotRecordController(uploader, service), SpotRecordAdminController(admin, backfill, sizeBackfill))
             .setControllerAdvice(GlobalExceptionHandler())
             .setMessageConverters(MappingJackson2HttpMessageConverter(mapper))
             .setCustomArgumentResolvers(object : HandlerMethodArgumentResolver {
@@ -168,6 +169,33 @@ class SpotRecordVisibilityIntegrationTest : IntegrationTestSupport() {
             """{"spotInput":{"existingSpotId":$spotId,"type":"LOCAL","name":"숨김 테스트","latitude":37.0,"longitude":127.0},"status":"HIDDEN"}""",
         )).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("SPOT_RECORD_INVALID_STATUS"))
         assertThat(records.findAll().filter { it.spotId == spotId }).isEmpty()
+    }
+
+    @Test
+    fun `기록 API는 광고·협찬 표시와 제휴 상품 링크를 저장해 응답하고 상품명 없는 제휴 링크는 400이다`() {
+        val spot = """{"existingSpotId":$spotId,"type":"LOCAL","name":"숨김 테스트","latitude":37.0,"longitude":127.0}"""
+        val created = mvc.perform(post("/api/spots/records").contentType(MediaType.APPLICATION_JSON).content(
+            """{"spotInput":$spot,"status":"DRAFT","contentLinkUrl":"youtu.be/x","contentLinkType":"SPONSORED",""" +
+                """"affiliateLinkUrl":"https://link.coupang.com/a/abc","affiliateProductName":"캠핑 의자"}""",
+        )).andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.contentLink.url").value("https://youtu.be/x"))
+            .andExpect(jsonPath("$.data.contentLink.platform").value("YOUTUBE"))
+            .andExpect(jsonPath("$.data.contentLink.type").value("SPONSORED"))
+            .andExpect(jsonPath("$.data.affiliateLink.url").value("https://link.coupang.com/a/abc"))
+            .andExpect(jsonPath("$.data.affiliateLink.platform").value("COUPANG"))
+            .andExpect(jsonPath("$.data.affiliateLink.productName").value("캠핑 의자"))
+            .andReturn().response.contentAsString
+        val id = mapper.readTree(created).path("data").path("id").asLong()
+
+        mvc.perform(patch("/api/spots/records/$id").contentType(MediaType.APPLICATION_JSON).content(
+            """{"contentLinkType":"AD","affiliateLinkUrl":""}""",
+        )).andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.contentLink.type").value("AD"))
+            .andExpect(jsonPath("$.data.affiliateLink").doesNotExist())
+
+        mvc.perform(patch("/api/spots/records/$id").contentType(MediaType.APPLICATION_JSON).content(
+            """{"affiliateLinkUrl":"https://coupa.ng/abc"}""",
+        )).andExpect(status().isBadRequest).andExpect(jsonPath("$.code").value("SPOT_RECORD_INVALID_AFFILIATE_LINK"))
     }
 
     @Test

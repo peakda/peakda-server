@@ -113,6 +113,12 @@ class SpotPreviewService(
             userId = LEGACY_ANONYMOUS_USER_ID,
         )
 
+    @Transactional(readOnly = true)
+    fun representativeStatuses(spots: Collection<Spot>): Map<Long, BloomStatus> =
+        (attractionBadges(spots, null) + localBadges(spots, null))
+            .mapNotNull { (spotId, badges) -> badges.firstOrNull()?.let { spotId to it.status } }
+            .toMap()
+
     /** 명소형 스팟은 신뢰도·상태 순으로 다섯 단계 뱃지를 모두 반환한다. */
     private fun attractionBadges(
         spots: Collection<Spot>,
