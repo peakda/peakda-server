@@ -90,6 +90,22 @@ private const val FESTIVAL_UPSERT_SQL = """
       )
 """
 
+private const val IS_EXPOSED = """
+    (f.kind NOT IN :#{#exposure.publishRequiredKinds} OR EXISTS (
+        SELECT 1 FROM FestivalEditorial e WHERE e.festivalId = f.id AND e.status = :#{#exposure.publishedStatus}
+    ))
+"""
+
+private const val HAS_UNDECIDED_END = "(f.startsOn IS NOT NULL AND f.endsOn IS NULL AND f.kind IN :#{#exposure.undecidedEndKinds})"
+
+private const val IS_EXPLORE_ENDED = """
+    f.theme IS NOT NULL AND f.isDateConfirmed = true AND f.startsOn IS NOT NULL
+    AND COALESCE(f.endsOn, f.startsOn) BETWEEN :from AND :to
+    AND NOT $HAS_UNDECIDED_END
+    AND f.kind NOT IN :#{#exposure.openEndedKinds}
+    AND $IS_EXPOSED
+"""
+
 interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
     fun findByNameAndVenueAndStartDate(name: String, venue: String, startDate: String): Festival?
 
@@ -103,24 +119,38 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
 
     fun findTop500ByIdGreaterThanOrderByIdAsc(id: Long): List<Festival>
 
-
-    /** 모든 종류 축제의 id·수정 시각을 id 오름차순으로 (sitemap). */
-    fun findByOrderByIdAsc(): List<LastModifiedRow>
+    /** 공개 축제의 id·수정 시각을 id 오름차순으로 (sitemap). */
+    @Query("SELECT f.id AS id, f.updatedAt AS updatedAt FROM Festival f WHERE $IS_EXPOSED ORDER BY f.id ASC")
+    fun findExposedLastModified(@Param("exposure") exposure: FestivalExposureCondition): List<LastModifiedRow>
 
     /** 좌표가 있는 [kind] 축제 (꽃 태깅 매칭 대상). */
     fun findByKindAndLatitudeIsNotNullAndLongitudeIsNotNull(kind: FestivalKind): List<Festival>
 
-    // 상한으로 자를 때 화면 앞쪽 축제가 남도록 날짜 확정, 진행 중(종료일 순), 시작 전(시작일 순)으로 정렬한다.
+    @Query(
+        """
+            SELECT f FROM Festival f
+            WHERE f.kind = :kind AND f.latitude IS NOT NULL AND f.longitude IS NOT NULL
+              AND $IS_EXPOSED
+        """,
+    )
+    fun findExposedWithCoordinates(
+        @Param("kind") kind: FestivalKind,
+        @Param("exposure") exposure: FestivalExposureCondition,
+    ): List<Festival>
+
+    // 상한으로 자를 때 화면 앞쪽 축제가 남도록 날짜 확정, 진행 중(종료일 순, 종료일 없는 명소는 뒤), 시작 전(시작일 순)으로 정렬한다.
     @Query(
         """
             SELECT f FROM Festival f
             WHERE f.theme IS NOT NULL
               AND (:bloomCategory IS NULL OR f.bloomCategory = :bloomCategory)
               AND f.startsOn <= :until
-              AND COALESCE(f.endsOn, f.startsOn) >= :today
+              AND ($HAS_UNDECIDED_END OR COALESCE(f.endsOn, f.startsOn) >= :today)
+              AND $IS_EXPOSED
             ORDER BY
               CASE WHEN f.isDateConfirmed = true THEN 0 ELSE 1 END,
               CASE WHEN f.startsOn <= :today THEN 0 ELSE 1 END,
+              CASE WHEN f.startsOn <= :today AND $HAS_UNDECIDED_END THEN 1 ELSE 0 END,
               CASE WHEN f.startsOn <= :today THEN COALESCE(f.endsOn, f.startsOn) ELSE f.startsOn END,
               f.id
         """,
@@ -129,47 +159,52 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         @Param("today") today: LocalDate,
         @Param("until") until: LocalDate,
         @Param("bloomCategory") bloomCategory: BloomCategory?,
+        @Param("exposure") exposure: FestivalExposureCondition,
         pageable: Pageable,
     ): List<Festival>
 
     @Query(
-        value = """
-            SELECT DISTINCT CAST(EXTRACT(YEAR FROM COALESCE(ends_on, starts_on)) AS INTEGER) AS ended_year
-            FROM festivals
-            WHERE theme IS NOT NULL AND is_date_confirmed AND starts_on IS NOT NULL
-              AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
-            ORDER BY ended_year DESC
+        """
+            SELECT DISTINCT YEAR(COALESCE(f.endsOn, f.startsOn)) FROM Festival f
+            WHERE $IS_EXPLORE_ENDED
+            ORDER BY YEAR(COALESCE(f.endsOn, f.startsOn)) DESC
         """,
-        nativeQuery = true,
     )
-    fun findExploreEndedYears(@Param("from") from: LocalDate, @Param("to") to: LocalDate): List<Int>
+    fun findExploreEndedYears(
+        @Param("from") from: LocalDate,
+        @Param("to") to: LocalDate,
+        @Param("exposure") exposure: FestivalExposureCondition,
+    ): List<Int>
 
     @Query(
-        value = """
-            SELECT DISTINCT CAST(EXTRACT(MONTH FROM COALESCE(ends_on, starts_on)) AS INTEGER) AS ended_month
-            FROM festivals
-            WHERE theme IS NOT NULL AND is_date_confirmed AND starts_on IS NOT NULL
-              AND COALESCE(ends_on, starts_on) BETWEEN :from AND :to
-            ORDER BY ended_month DESC
+        """
+            SELECT DISTINCT MONTH(COALESCE(f.endsOn, f.startsOn)) FROM Festival f
+            WHERE $IS_EXPLORE_ENDED
+            ORDER BY MONTH(COALESCE(f.endsOn, f.startsOn)) DESC
         """,
-        nativeQuery = true,
     )
-    fun findExploreEndedMonths(@Param("from") from: LocalDate, @Param("to") to: LocalDate): List<Int>
+    fun findExploreEndedMonths(
+        @Param("from") from: LocalDate,
+        @Param("to") to: LocalDate,
+        @Param("exposure") exposure: FestivalExposureCondition,
+    ): List<Int>
 
     @Query(
         """
             SELECT f FROM Festival f
-            WHERE f.theme IS NOT NULL
-              AND f.isDateConfirmed = true
-              AND f.startsOn IS NOT NULL
-              AND COALESCE(f.endsOn, f.startsOn) BETWEEN :from AND :to
+            WHERE $IS_EXPLORE_ENDED
             ORDER BY COALESCE(f.endsOn, f.startsOn) DESC, f.id DESC
         """,
     )
-    fun findExploreEnded(@Param("from") from: LocalDate, @Param("to") to: LocalDate, pageable: Pageable): Page<Festival>
+    fun findExploreEnded(
+        @Param("from") from: LocalDate,
+        @Param("to") to: LocalDate,
+        @Param("exposure") exposure: FestivalExposureCondition,
+        pageable: Pageable,
+    ): Page<Festival>
 
     /**
-     * 좌표 범위(bbox) 안에서 [from]~[to] 기간과 하루라도 겹치는 모든 종류의 축제. 종료일이 없으면 시작일을 종료일로 본다.
+     * 좌표 범위(bbox) 안에서 [from]~[to] 기간과 하루라도 겹치는 모든 종류의 공개 축제. 종료일이 없으면 시작일을 종료일로 보되, 종료 미정 명소는 시작한 뒤 계속 넣는다.
      * 정확한 반경 판정과 정렬은 호출측(application)이 거리 계산으로 한다.
      */
     @Query(
@@ -178,7 +213,8 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
             WHERE f.latitude BETWEEN :minLat AND :maxLat
               AND f.longitude BETWEEN :minLng AND :maxLng
               AND f.startsOn <= :to
-              AND COALESCE(f.endsOn, f.startsOn) >= :from
+              AND ($HAS_UNDECIDED_END OR COALESCE(f.endsOn, f.startsOn) >= :from)
+              AND $IS_EXPOSED
         """,
     )
     fun findInBoundingBoxOverlapping(
@@ -188,10 +224,11 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         @Param("maxLng") maxLng: Double,
         @Param("from") from: LocalDate,
         @Param("to") to: LocalDate,
+        @Param("exposure") exposure: FestivalExposureCondition,
     ): List<Festival>
 
     /**
-     * 좌표 범위 안에서 종료 기준일이 [from] 이후인 [kinds] 명소. 종료일이 없으면 시작일을 기준으로 한다.
+     * 좌표 범위 안에서 종료 기준일이 [from] 이후인 공개 [kinds] 명소. 종료일이 없으면 시작일을 기준으로 하되, 종료 미정 명소는 계속 넣는다.
      * [openEndedKinds] 종류는 날짜와 관계없이 넣는다.
      */
     @Query(
@@ -200,7 +237,8 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
             WHERE f.kind IN :kinds
               AND f.latitude BETWEEN :minLat AND :maxLat
               AND f.longitude BETWEEN :minLng AND :maxLng
-              AND (f.kind IN :openEndedKinds OR COALESCE(f.endsOn, f.startsOn) >= :from)
+              AND (f.kind IN :openEndedKinds OR $HAS_UNDECIDED_END OR COALESCE(f.endsOn, f.startsOn) >= :from)
+              AND $IS_EXPOSED
             ORDER BY f.id ASC
         """,
     )
@@ -212,6 +250,7 @@ interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
         @Param("maxLng") maxLng: Double,
         @Param("from") from: LocalDate,
         @Param("openEndedKinds") openEndedKinds: Collection<FestivalKind>,
+        @Param("exposure") exposure: FestivalExposureCondition,
     ): List<Festival>
 
     /**

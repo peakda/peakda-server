@@ -12,7 +12,9 @@ import com.peakda.server.domain.explore.presentation.response.ExploreResponse.Ex
 import com.peakda.server.domain.explore.presentation.response.ExploreResponse.ExploreSpotItem
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.application.FestivalDetailProperties
+import com.peakda.server.domain.festival.application.FestivalExposure
 import com.peakda.server.domain.festival.application.FestivalPhaseResolver
+import com.peakda.server.domain.festival.application.hasUndecidedEnd
 import com.peakda.server.domain.festival.entity.FestivalEditorial
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
@@ -206,6 +208,7 @@ class ExploreService(
             today,
             until,
             category,
+            FestivalExposure.PUBLIC,
             SpringPageRequest.of(0, properties.festivalCandidateSize),
         )
         val pinnedEditorials = festivalEditorialRepository.findByStatusAndPinnedAtIsNotNull(
@@ -217,9 +220,10 @@ class ExploreService(
         val festivals = (candidates + pinnedFestivals).distinctBy(Festival::id)
             .filter { festival ->
                 val startsOn = festival.startsOn ?: return@filter false
-                festival.theme != null && startsOn <= until && (festival.endsOn ?: startsOn) >= today
+                festival.theme != null && startsOn <= until &&
+                    (festival.hasUndecidedEnd || (festival.endsOn ?: startsOn) >= today)
             }
-            .filter { includeUnconfirmed || it.isDateConfirmed }
+            .filter { includeUnconfirmed || it.isDateConfirmed || it.hasUndecidedEnd }
             .filter { category == null || it.bloomCategory == category }
         val festivalIds = festivals.mapNotNull(Festival::id)
         val editorialsByFestivalId = if (festivalIds.isEmpty()) {
@@ -233,6 +237,7 @@ class ExploreService(
         val (confirmed, unconfirmed) = festivals.partition { it.isDateConfirmed }
         val confirmedOrder = compareByDescending<Festival> { editorialsByFestivalId[it.id]?.pinnedAt }
             .thenBy { requireNotNull(it.startsOn) > today }
+            .thenBy { requireNotNull(it.startsOn) <= today && it.hasUndecidedEnd }
             .thenBy { if (requireNotNull(it.startsOn) > today) it.startsOn else it.endsOn ?: it.startsOn }
             .thenBy { it.id }
         val unconfirmedOrder = compareBy<Festival> { it.startsOn }.thenBy { it.id }
@@ -249,12 +254,16 @@ class ExploreService(
     ): ExplorePastFestivals<ExploreFestivalItem> {
         val from = today.minusYears(1)
         val to = today.minusDays(1)
-        val years = festivalRepository.findExploreEndedYears(from, to)
+        val years = festivalRepository.findExploreEndedYears(from, to, FestivalExposure.PUBLIC)
         val selectedYear = year ?: month?.let { latestYearOf(it, to) } ?: years.firstOrNull()
             ?: return ExplorePastFestivals(years, emptyList(), null, null, Page.empty(pageRequest.toPageable()))
         val yearFrom = maxOf(from, LocalDate.of(selectedYear, 1, 1))
         val yearTo = minOf(to, LocalDate.of(selectedYear, 12, 31))
-        val months = if (yearFrom > yearTo) emptyList() else festivalRepository.findExploreEndedMonths(yearFrom, yearTo)
+        val months = if (yearFrom > yearTo) {
+            emptyList()
+        } else {
+            festivalRepository.findExploreEndedMonths(yearFrom, yearTo, FestivalExposure.PUBLIC)
+        }
         val selectedMonth = month ?: months.firstOrNull()
             ?: return ExplorePastFestivals(years, months, selectedYear, null, Page.empty(pageRequest.toPageable()))
         val yearMonth = YearMonth.of(selectedYear, selectedMonth)
@@ -263,7 +272,7 @@ class ExploreService(
         if (monthFrom > monthTo) {
             return ExplorePastFestivals(years, months, selectedYear, selectedMonth, Page.empty(pageRequest.toPageable()))
         }
-        val festivals = festivalRepository.findExploreEnded(monthFrom, monthTo, pageRequest.toPageable())
+        val festivals = festivalRepository.findExploreEnded(monthFrom, monthTo, FestivalExposure.PUBLIC, pageRequest.toPageable())
         val festivalIds = festivals.content.mapNotNull(Festival::id)
         val editorialsByFestivalId = if (festivalIds.isEmpty()) {
             emptyMap()
@@ -309,6 +318,7 @@ class ExploreService(
                     endsOn = endsOn,
                     today = today,
                     endingSoonDays = festivalDetailProperties.endingSoonDays,
+                    undecidedEnd = hasUndecidedEnd,
                 ),
             ),
         )

@@ -3,6 +3,7 @@ package com.peakda.server.domain.seasonal.application
 import com.peakda.server.domain.attraction.application.AttractionEligibilityProperties
 import com.peakda.server.domain.attraction.entity.Attraction
 import com.peakda.server.domain.attraction.repository.AttractionRepository
+import com.peakda.server.domain.festival.application.FestivalExposure
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.repository.FestivalRepository
 import com.peakda.server.domain.seasonal.entity.BloomCategory
@@ -103,6 +104,7 @@ class SpotBloomMapService(
         maxLng = maxLng,
         from = LocalDate.now(clock),
         openEndedKinds = FestivalKind.OPEN_ENDED,
+        exposure = FestivalExposure.PUBLIC,
     ).map { festival ->
         PromotionalMapPinResponse(
             id = "${festival.kind.name}_${requireNotNull(festival.id)}",

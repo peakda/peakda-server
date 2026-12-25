@@ -31,7 +31,7 @@ interface ExploreControllerDocs {
         summary = "탐색 큐레이션 조회",
         description = "지금이 절정(최신 산출일 status=PEAK), " +
             "다음 주에 가면 좋을 곳(status=STARTED, 기본 5건), " +
-            "지금 열리는 축제(진행 중이거나 14일 안에 시작하는 꽃, 트리, 일출, 빛, 눈, 얼음 축제. 날짜 미정 행사는 뺀다), " +
+            "지금 열리는 축제(진행 중이거나 14일 안에 시작하는 꽃, 트리, 일출, 빛, 눈, 얼음 축제. 날짜 미정 행사는 빼되 종료일만 정해지지 않은 트리는 맨 뒤에 넣는다), " +
             "큐레이션 카드(발행된 최신 주차순), 카드뉴스(이번 주 가볼 곳, 이번 주 계절 이야기, 알고 가면 다른 계절)를 조회한다. " +
             "개화 추정이 없으면 두 스팟 섹션은 빈 목록이다. " +
             "비로그인은 찜·알림 상태가 false이다. 명소 노출 여부는 개화 추정과 다른 도메인에서 관리하므로 " +
@@ -79,7 +79,7 @@ interface ExploreControllerDocs {
     @Operation(
         summary = "지난 축제 목록",
         description = "최근 1년 안에 끝난 탐색 축제를 종료일(없으면 시작일)이 속한 연도와 달로 고른다. " +
-            "year, month 를 빼면 가장 최근에 축제가 끝난 연도와 달로 응답한다. 날짜 미정 행사는 뺀다.",
+            "year, month 를 빼면 가장 최근에 축제가 끝난 연도와 달로 응답한다. 날짜 미정 행사와 기간 없이 보여 주는 일출 명소는 뺀다.",
     )
     @ApiErrorResponses(ErrorCode.INVALID_REQUEST)
     @GetMapping("/festivals/past")
