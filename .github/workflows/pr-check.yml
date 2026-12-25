@@ -17,7 +17,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
       - name: Check Docker for Testcontainers
