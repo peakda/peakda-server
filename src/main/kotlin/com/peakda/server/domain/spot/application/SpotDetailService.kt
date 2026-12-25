@@ -7,6 +7,7 @@ import com.peakda.server.domain.seasonal.application.BloomEstimateOrdering
 import com.peakda.server.domain.seasonal.application.peakDurationDaysInclusive
 import com.peakda.server.domain.seasonal.entity.SeasonalBloomEstimate
 import com.peakda.server.domain.seasonal.repository.SeasonalBloomEstimateRepository
+import com.peakda.server.domain.spot.entity.BloomInput
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
@@ -55,6 +56,7 @@ class SpotDetailService(
             .content
         val recordPreview = spotRecordResponseAssembler.assembleSummaries(previewRecords, userId)
         val bloom = resolveBloomBanner(spot)
+        val bloomInput = winterSpotService.bloomInputOf(spot)
 
         return SpotDetailResponse(
             id = requireNotNull(spot.id),
@@ -71,7 +73,8 @@ class SpotDetailService(
             recordCount = recordCount,
             recordPreview = recordPreview,
             favorite = resolveFavorite(spotId, userId),
-            bloomInputRequired = winterSpotService.isBloomInputRequired(spotId),
+            bloomInputRequired = bloomInput == BloomInput.REQUIRED,
+            bloomInput = bloomInput,
         )
     }
 
