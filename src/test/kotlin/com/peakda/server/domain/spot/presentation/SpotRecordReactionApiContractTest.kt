@@ -54,7 +54,7 @@ class SpotRecordReactionApiContractTest {
         `when`(principal.getUser()).thenReturn(user)
         mvc = MockMvcBuilders.standaloneSetup(
             SpotRecordController(mock(SpotRecordPhotoUploader::class.java), recordService),
-            SpotController(mock(SpotMatcher::class.java), mock(SpotService::class.java), detailService, mock(SpotPreviewService::class.java)),
+            SpotController(mock(SpotMatcher::class.java), mock(SpotService::class.java), detailService, mock(SpotPreviewService::class.java), mock(com.peakda.server.domain.spot.application.WinterSpotService::class.java)),
         )
             .setCustomArgumentResolvers(object : HandlerMethodArgumentResolver {
                 override fun supportsParameter(parameter: MethodParameter) = parameter.parameterType == PrincipalDetails::class.java
@@ -98,6 +98,7 @@ class SpotRecordReactionApiContractTest {
                 latitude = 37.55, longitude = 126.98, attractionId = null,
                 representativeImageUrl = null, bloom = null, visitTiming = null, operatingInfo = null,
                 recordCount = 1, recordPreview = listOf(summary), favorite = SpotDetailResponse.FavoriteState(false, false),
+                bloomInputRequired = true,
             ),
         )
 

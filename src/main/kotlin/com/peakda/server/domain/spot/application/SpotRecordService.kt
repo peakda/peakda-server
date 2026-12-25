@@ -34,6 +34,7 @@ class SpotRecordService(
     private val spotRecordPlantRepository: SpotRecordPlantRepository,
     private val plantRepository: PlantRepository,
     private val spotService: SpotService,
+    private val winterSpotService: WinterSpotService,
     private val photoAccess: SpotRecordPhotoAccessService,
     private val responseAssembler: SpotRecordResponseAssembler,
     private val eventPublisher: ApplicationEventPublisher,
@@ -50,6 +51,7 @@ class SpotRecordService(
                 hasBloomStage = command.bloomStage != null,
                 plantIds = command.plantIds,
                 photoKeys = command.photoKeys,
+                findSpotId = { spotService.findExisting(command.spot)?.id },
             )
         }
 
@@ -119,6 +121,7 @@ class SpotRecordService(
             hasBloomStage = record.bloomStage != null,
             plantIds = plantIds,
             photoKeys = photoKeys,
+            findSpotId = { record.spotId },
         )
         record.status = SpotRecordStatus.PUBLISHED
         record.publishedAt = Instant.now()
@@ -217,10 +220,12 @@ class SpotRecordService(
         hasBloomStage: Boolean,
         plantIds: List<Long>,
         photoKeys: List<String>,
+        findSpotId: () -> Long?,
     ) {
-        if (!hasVisitedDate || !hasBloomStage || plantIds.isEmpty() || photoKeys.isEmpty() || photoKeys.size > 5) {
-            throw SpotRecordInvalidStatusException()
-        }
+        if (!hasVisitedDate || photoKeys.isEmpty() || photoKeys.size > 5) throw SpotRecordInvalidStatusException()
+        if (hasBloomStage && plantIds.isNotEmpty()) return
+        val spotId = findSpotId()
+        if (spotId == null || winterSpotService.isBloomInputRequired(spotId)) throw SpotRecordInvalidStatusException()
     }
 
     private fun replacePlants(recordId: Long, plantIds: List<Long>) {

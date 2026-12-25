@@ -37,6 +37,7 @@ class SpotRecordServiceTest {
     private val spotRecordPlantRepository = mock(SpotRecordPlantRepository::class.java)
     private val plantRepository = mock(PlantRepository::class.java)
     private val spotService = mock(SpotService::class.java)
+    private val winterSpotService = mock(WinterSpotService::class.java)
     private val photoAccess = mock(SpotRecordPhotoAccessService::class.java)
     private val responseAssembler = mock(SpotRecordResponseAssembler::class.java)
     private val eventPublisher = mock(ApplicationEventPublisher::class.java)
@@ -47,6 +48,7 @@ class SpotRecordServiceTest {
         spotRecordPlantRepository,
         plantRepository,
         spotService,
+        winterSpotService,
         photoAccess,
         responseAssembler,
         eventPublisher,
@@ -278,6 +280,64 @@ class SpotRecordServiceTest {
         org.mockito.Mockito.verify(eventPublisher)
             .publishEvent(SpotRecordPublishedEvent(1L, OWNER_ID, java.time.LocalDate.of(2026, 11, 1), listOf(10L)))
     }
+
+    @Test
+    fun `꽃 입력이 선택인 명소는 식물과 개화 상태 없이 게시한다`() {
+        val draft = record(1L, OWNER_ID, SpotRecordStatus.DRAFT)
+        val spotInput = spotInput()
+        `when`(spotService.findExisting(spotInput)).thenReturn(spot(100L))
+        `when`(spotService.findOrCreate(spotInput)).thenReturn(spot(100L))
+        `when`(winterSpotService.isBloomInputRequired(100L)).thenReturn(false)
+        `when`(spotRecordRepository.findByUserIdAndStatusForUpdate(OWNER_ID, SpotRecordStatus.DRAFT)).thenReturn(draft)
+        `when`(photoAccess.lockForChange(OWNER_ID, emptySet(), setOf("photo.jpg"))).thenReturn(emptyMap())
+        `when`(responseAssembler.assemble(draft, OWNER_ID)).thenReturn(response(1L))
+
+        service.create(publishWithoutBloom(spotInput))
+
+        assertThat(draft.status).isEqualTo(SpotRecordStatus.PUBLISHED)
+        assertThat(draft.bloomStage).isNull()
+    }
+
+    @Test
+    fun `꽃 입력이 필수인 명소는 식물과 개화 상태가 없으면 스팟을 만들지 않고 거절한다`() {
+        val spotInput = spotInput()
+        `when`(spotService.findExisting(spotInput)).thenReturn(spot(100L))
+        `when`(winterSpotService.isBloomInputRequired(100L)).thenReturn(true)
+
+        assertThatThrownBy { service.create(publishWithoutBloom(spotInput)) }
+            .isInstanceOf(SpotRecordInvalidStatusException::class.java)
+        org.mockito.Mockito.verify(spotService, org.mockito.Mockito.never()).findOrCreate(spotInput)
+    }
+
+    @Test
+    fun `아직 없는 장소는 식물과 개화 상태가 없으면 거절한다`() {
+        val spotInput = spotInput()
+        `when`(spotService.findExisting(spotInput)).thenReturn(null)
+
+        assertThatThrownBy { service.create(publishWithoutBloom(spotInput)) }
+            .isInstanceOf(SpotRecordInvalidStatusException::class.java)
+        org.mockito.Mockito.verify(spotService, org.mockito.Mockito.never()).findOrCreate(spotInput)
+    }
+
+    @Test
+    fun `꽃 입력이 선택인 명소의 초안은 식물과 개화 상태 없이 게시한다`() {
+        val record = record(1L, OWNER_ID, SpotRecordStatus.DRAFT).apply { visitedDate = java.time.LocalDate.of(2027, 1, 1) }
+        `when`(spotRecordRepository.findByIdForUpdate(1L)).thenReturn(record)
+        `when`(spotRecordPlantRepository.findByIdSpotRecordId(1L)).thenReturn(emptyList())
+        `when`(spotRecordPhotoRepository.findBySpotRecordIdOrderBySortOrderAsc(1L)).thenReturn(listOf(SpotRecordPhoto(1L, "legacy.jpg", 1)))
+        `when`(winterSpotService.isBloomInputRequired(100L)).thenReturn(false)
+        `when`(responseAssembler.assemble(record, OWNER_ID)).thenReturn(response(1L))
+
+        service.publish(1L, OWNER_ID)
+
+        assertThat(record.status).isEqualTo(SpotRecordStatus.PUBLISHED)
+    }
+
+    private fun publishWithoutBloom(spotInput: SpotResolveInput) = createCommand(spotInput, null).copy(
+        visitedDate = java.time.LocalDate.of(2027, 1, 1),
+        photoKeys = listOf("photo.jpg"),
+        status = SpotRecordStatus.PUBLISHED,
+    )
 
     private fun spotInput() = SpotResolveInput(
         existingSpotId = 100L,

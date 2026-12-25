@@ -37,6 +37,17 @@ class SpotService(
         return spotRepository.save(newSpot)
     }
 
+    /** 새로 만들지 않고 [input] 이 가리키는 기존 스팟만 찾는다. */
+    @Transactional(readOnly = true)
+    fun findExisting(input: SpotResolveInput): Spot? {
+        input.existingSpotId?.let { return spotRepository.findById(it).orElse(null) }
+        return when (input.type) {
+            SpotType.ATTRACTION -> input.attractionId?.let { spotRepository.findByTypeAndAttractionId(SpotType.ATTRACTION, it) }
+            SpotType.LOCAL -> input.kakaoPlaceId?.takeIf { it.isNotBlank() }
+                ?.let { spotRepository.findByTypeAndKakaoPlaceId(SpotType.LOCAL, it) }
+        }
+    }
+
     @Transactional
     fun findOrCreate(input: SpotResolveInput): Spot {
         input.existingSpotId?.let { id ->

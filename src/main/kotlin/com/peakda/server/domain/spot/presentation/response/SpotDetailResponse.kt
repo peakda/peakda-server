@@ -58,6 +58,9 @@ data class SpotDetailResponse(
 
     @field:Schema(description = "현재 로그인 사용자의 찜 상태")
     val favorite: FavoriteState,
+
+    @field:Schema(description = "기록할 때 식물과 개화 상태가 필수인지. 트리·눈·일출 명소면 false", example = "true")
+    val bloomInputRequired: Boolean,
 ) {
     @Schema(description = "운영 정보 — 관광공사 원문을 그대로 담고 줄바꿈(\\n)만 정리한다. 관광공사가 비워 둔 항목은 null")
     data class OperatingInfo(
