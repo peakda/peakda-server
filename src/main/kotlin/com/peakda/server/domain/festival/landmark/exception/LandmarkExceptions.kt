@@ -10,3 +10,5 @@ class LandmarkInvalidException : BusinessException(ErrorCode.LANDMARK_INVALID)
 class LandmarkNotPublishableException : BusinessException(ErrorCode.LANDMARK_NOT_PUBLISHABLE)
 
 class LandmarkTourApiNotFoundException : BusinessException(ErrorCode.LANDMARK_TOUR_API_NOT_FOUND)
+
+class LandmarkTimingDateInvalidException : BusinessException(ErrorCode.INVALID_REQUEST)
