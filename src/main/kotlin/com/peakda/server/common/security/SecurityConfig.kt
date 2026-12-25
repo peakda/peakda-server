@@ -113,6 +113,7 @@ class SecurityConfig(
                         "/api/collection/flowers",
                         "/api/spots/{id:[0-9]+}",
                         "/api/spots/preview",
+                        "/api/spots/winter",
                         "/api/spots/records",
                         "/api/spots/records/{id:[0-9]+}",
                         "/api/feed",

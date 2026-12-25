@@ -3,6 +3,7 @@ package com.peakda.server.domain.spot.repository
 import com.peakda.server.common.persistence.LastModifiedRow
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotType
+import com.peakda.server.domain.spot.entity.WinterCategory
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.ScrollPosition
@@ -34,7 +35,7 @@ interface SpotRepository : JpaRepository<Spot, Long> {
 
     /**
      * 관리자 명소 노출 관리 — 공개 여부와 관계없이 이름 부분일치로 찾는다.
-     * [namePattern] 은 서비스가 LIKE 특수문자를 이스케이프하고 앞뒤에 % 를 붙여 넘긴다. [type]·[hiddenByAdmin] 이 null 이면 조건을 두지 않는다.
+     * [namePattern] 은 서비스가 LIKE 특수문자를 이스케이프하고 앞뒤에 % 를 붙여 넘긴다. [type]·[hiddenByAdmin]·[winterCategory] 가 null 이면 조건을 두지 않는다.
      */
     @Query(
         """
@@ -42,12 +43,17 @@ interface SpotRepository : JpaRepository<Spot, Long> {
             WHERE LOWER(s.name) LIKE LOWER(:namePattern) ESCAPE '\'
               AND (:type IS NULL OR s.type = :type)
               AND (:hiddenByAdmin IS NULL OR s.hiddenByAdmin = :hiddenByAdmin)
+              AND (:winterCategory IS NULL OR EXISTS (
+                  SELECT 1 FROM SpotWinterCategory c
+                  WHERE c.spotId = s.id AND c.category = :winterCategory
+              ))
         """,
     )
     fun searchForAdmin(
         @Param("namePattern") namePattern: String,
         @Param("type") type: SpotType?,
         @Param("hiddenByAdmin") hiddenByAdmin: Boolean?,
+        @Param("winterCategory") winterCategory: WinterCategory?,
         pageable: Pageable,
     ): Page<Spot>
 

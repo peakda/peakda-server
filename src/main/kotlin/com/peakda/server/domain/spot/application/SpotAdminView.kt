@@ -1,6 +1,7 @@
 package com.peakda.server.domain.spot.application
 
 import com.peakda.server.domain.spot.entity.SpotType
+import com.peakda.server.domain.spot.entity.WinterCategory
 
 /**
  * 관리자 명소 노출 관리 목록·변경 결과. 명소형 스팟은 연결 명소의 관광공사 분류를 함께 보여 준다.
@@ -17,4 +18,5 @@ data class SpotAdminView(
     val contentTypeCode: String?,
     val categoryCodes: List<String>,
     val categoryExcluded: Boolean,
+    val winterCategories: List<WinterCategory> = emptyList(),
 )
