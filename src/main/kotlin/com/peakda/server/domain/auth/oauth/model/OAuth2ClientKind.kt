@@ -19,10 +19,7 @@ enum class OAuth2ClientKind(
     WEB(null, null),
     APP("app", ".app"),
 
-    /** 서버가 함께 서빙하는 백오피스(`/admin`). 로그인 후 사용자용 웹이 아니라 백오피스로 돌아간다. */
-    ADMIN("admin", ".admin"),
-
-    /** 분리한 관리자 화면(peakda-admin). 로그인 후 `app.admin.web-base-url` 로 돌아간다. */
+    /** 관리자 화면(peakda-admin). 로그인 후 사용자용 웹이 아니라 `app.admin.web-base-url` 로 돌아간다. */
     ADMIN_WEB("admin-web", ".admin-web"),
     ;
 
