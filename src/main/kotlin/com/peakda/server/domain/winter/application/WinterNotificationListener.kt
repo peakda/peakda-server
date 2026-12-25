@@ -11,19 +11,20 @@ import org.springframework.transaction.event.TransactionalEventListener
 class WinterNotificationListener(
     private val userRepository: UserRepository,
     private val notificationPublisher: NotificationPublisher,
+    private val notifications: WinterNotifications,
 ) {
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun onTogetherCompleted(event: WinterTogetherCompletedEvent) {
         val friend = userRepository.findById(event.inviteeId).orElse(null) ?: return
-        notificationPublisher.publish(WinterNotifications.togetherCompleted(event.inviterId, friend.nickname))
+        notificationPublisher.publish(notifications.togetherCompleted(event.inviterId, friend.nickname))
     }
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun onBingoProgressed(event: WinterBingoProgressedEvent) {
-        if (event.firstLine) notificationPublisher.publish(WinterNotifications.firstLine(event.userId))
-        if (event.allClear) notificationPublisher.publish(WinterNotifications.allClear(event.userId))
+        if (event.firstLine) notificationPublisher.publish(notifications.firstLine(event.userId))
+        if (event.allClear) notificationPublisher.publish(notifications.allClear(event.userId))
     }
 }

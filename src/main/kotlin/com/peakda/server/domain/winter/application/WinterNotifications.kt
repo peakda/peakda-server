@@ -2,42 +2,51 @@ package com.peakda.server.domain.winter.application
 
 import com.peakda.server.domain.notification.application.CreateNotificationCommand
 import com.peakda.server.domain.notification.entity.NotificationType
+import com.peakda.server.domain.winter.entity.WinterPushMessageKey
+import com.peakda.server.domain.winter.repository.WinterPushMessageRepository
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import org.springframework.stereotype.Component
 
-object WinterNotifications {
-    private const val BINGO_PATH = "/winter/bingo"
-    private const val COUPON_PATH = "/winter/coupon"
-    private const val COUPON_RESULT_PATH = "/winter/coupon/result"
-    private val DEADLINE_FORMAT = DateTimeFormatter.ofPattern("M월 d일").withZone(ZoneId.of("Asia/Seoul"))
+@Component
+class WinterNotifications(
+    private val pushMessageRepository: WinterPushMessageRepository,
+) {
 
-    fun togetherCompleted(inviterId: Long, friendNickname: String) =
-        command(inviterId, "함께 칸을 채웠어요", "${friendNickname}님과 함께 겨울 빙고 칸을 채웠어요.", BINGO_PATH)
+    fun togetherCompleted(inviterId: Long, friendNickname: String): CreateNotificationCommand =
+        compose(WinterPushMessageKey.TOGETHER_COMPLETED, listOf(inviterId), friendNickname).single()
 
-    fun firstLine(userId: Long) =
-        command(userId, "겨울 빙고 첫 줄 완성", "한 줄을 채웠어요. 남은 칸도 채워 보세요.", BINGO_PATH)
+    fun firstLine(userId: Long): CreateNotificationCommand = compose(WinterPushMessageKey.FIRST_LINE, listOf(userId)).single()
 
-    fun allClear(userId: Long) =
-        command(userId, "겨울 빙고 올클리어", "9칸을 모두 채웠어요. 커피 쿠폰에 응모해 보세요.", BINGO_PATH)
+    fun allClear(userId: Long): CreateNotificationCommand = compose(WinterPushMessageKey.ALL_CLEAR, listOf(userId)).single()
 
-    fun deadline(userId: Long, isAllClear: Boolean, endsAt: Instant): CreateNotificationCommand {
+    fun deadline(userIds: List<Long>, allClearIds: Set<Long>, endsAt: Instant): List<CreateNotificationCommand> {
         val lastDay = DEADLINE_FORMAT.format(endsAt.minusNanos(1))
-        return if (isAllClear) {
-            command(userId, "커피 쿠폰 응모가 곧 끝나요", "${lastDay}까지 응모할 수 있어요.", COUPON_PATH)
-        } else {
-            command(userId, "겨울 빙고가 곧 끝나요", "${lastDay}까지 남은 칸을 채울 수 있어요.", BINGO_PATH)
+        val (allClear, inProgress) = userIds.partition { it in allClearIds }
+        return compose(WinterPushMessageKey.DEADLINE_COUPON, allClear, lastDay) +
+            compose(WinterPushMessageKey.DEADLINE_BINGO, inProgress, lastDay)
+    }
+
+    fun couponAnnounced(userIds: List<Long>): List<CreateNotificationCommand> =
+        compose(WinterPushMessageKey.COUPON_ANNOUNCED, userIds)
+
+    private fun compose(key: WinterPushMessageKey, userIds: List<Long>, value: String = ""): List<CreateNotificationCommand> {
+        if (userIds.isEmpty()) return emptyList()
+        val message = pushMessageRepository.findById(key).orElseThrow()
+        val body = key.placeholder?.let { message.body.replace(it, value) } ?: message.body
+        return userIds.map { userId ->
+            CreateNotificationCommand(
+                recipientId = userId,
+                type = NotificationType.WINTER,
+                title = message.title,
+                body = body,
+                linkUrl = key.linkPath,
+            )
         }
     }
 
-    fun couponAnnounced(userId: Long) =
-        command(userId, "커피 쿠폰 당첨자를 발표했어요", "응모 결과를 확인해 보세요.", COUPON_RESULT_PATH)
-
-    private fun command(userId: Long, title: String, body: String, path: String) = CreateNotificationCommand(
-        recipientId = userId,
-        type = NotificationType.WINTER,
-        title = title,
-        body = body,
-        linkUrl = path,
-    )
+    private companion object {
+        val DEADLINE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일").withZone(ZoneId.of("Asia/Seoul"))
+    }
 }

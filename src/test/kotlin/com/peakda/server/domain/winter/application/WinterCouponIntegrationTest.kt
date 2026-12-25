@@ -67,6 +67,8 @@ class WinterCouponIntegrationTest : IntegrationTestSupport() {
     @Autowired lateinit var userDataService: WinterUserDataService
     @Autowired lateinit var users: UserRepository
     @Autowired lateinit var imageResizer: ImageResizer
+    @Autowired lateinit var textService: WinterTextService
+    @Autowired lateinit var winterNotifications: WinterNotifications
     @Autowired lateinit var audits: AdminAuditRecorder
     @Autowired lateinit var transactionManager: PlatformTransactionManager
     @Autowired lateinit var entityManager: EntityManager
@@ -77,7 +79,8 @@ class WinterCouponIntegrationTest : IntegrationTestSupport() {
 
     private val coupons by lazy {
         WinterCouponService(
-            entries, states, completions, captureDeletions, consents, storage, imageResizer, properties, transactionManager, clock,
+            entries, states, completions, captureDeletions, consents, textService, storage, imageResizer, properties,
+            transactionManager, clock,
         )
     }
     private val admin by lazy { WinterCouponAdminService(entries, states, users, storage, audits, properties, clock) }
@@ -87,7 +90,7 @@ class WinterCouponIntegrationTest : IntegrationTestSupport() {
     private val dispatcher by lazy {
         WinterNotificationDispatchService(
             states, dispatches, boards, completions, entries, users, notificationService, notificationPublisher,
-            properties, transactionManager, clock,
+            winterNotifications, properties, transactionManager, clock,
         )
     }
 
@@ -226,6 +229,24 @@ class WinterCouponIntegrationTest : IntegrationTestSupport() {
         assertThat(coupons.get(winner)!!.status).isEqualTo(WinterCouponStatus.WON)
         assertThat(coupons.get(winner)!!.phoneEditable).isFalse()
         assertThat(captureDeletions.findAll().map { it.objectKey }).containsExactly(uploadedKeys().first())
+    }
+
+    @Test
+    fun `동의 문구를 고치면 새 버전으로 받고 없는 버전은 거절한다`() {
+        val (before, after) = List(2) { allClearUser() }
+        submit(before, consentVersion = "v1")
+
+        val changed = textService.saveConsent(ADMIN_ID, " 동의 (필수) ", "수집 항목: 아이디\r\n보관 기간: 30일")
+
+        assertThat(changed.label).isEqualTo("v2")
+        assertThat(changed.body).isEqualTo("수집 항목: 아이디\n보관 기간: 30일")
+        assertThat(textService.saveConsent(ADMIN_ID, changed.title, changed.body).version).isEqualTo(2)
+        listOf("v3", "v0", "2", "").forEach { version ->
+            fails(ErrorCode.WINTER_COUPON_ENTRY_INVALID) { submit(after, consentVersion = version) }
+        }
+        submit(after, consentVersion = textService.currentConsent().label)
+        assertThat(entries.findByUserId(before)!!.consentVersion).isEqualTo("v1")
+        assertThat(entries.findByUserId(after)!!.consentVersion).isEqualTo("v2")
     }
 
     @Test

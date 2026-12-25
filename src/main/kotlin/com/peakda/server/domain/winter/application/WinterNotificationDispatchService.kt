@@ -29,6 +29,7 @@ class WinterNotificationDispatchService(
     private val userRepository: UserRepository,
     private val notificationService: NotificationService,
     private val notificationPublisher: NotificationPublisher,
+    private val notifications: WinterNotifications,
     private val properties: WinterEventProperties,
     transactionManager: PlatformTransactionManager,
     private val clock: Clock = Clock.systemUTC(),
@@ -60,12 +61,12 @@ class WinterNotificationDispatchService(
                 WinterNotificationKind.COUPON_ANNOUNCED -> entryRepository.findUserIdsAfter(cursor, PAGE)
             }
             if (userIds.isEmpty()) break
-            val notifications = transaction.execute {
+            val created = transaction.execute {
                 val targets = dispatchRepository.insertIfAbsent(kind, targetsOf(kind, userIds))
                 notificationService.createAll(commandsOf(kind, targets))
             }.orEmpty()
-            notificationPublisher.push(notifications)
-            sent += notifications.size
+            notificationPublisher.push(created)
+            sent += created.size
             cursor = userIds.last()
         }
         transaction.executeWithoutResult { stateRepository.findForUpdate().markDispatched(kind, clock.instant()) }
@@ -80,9 +81,9 @@ class WinterNotificationDispatchService(
 
     private fun commandsOf(kind: WinterNotificationKind, userIds: List<Long>): List<CreateNotificationCommand> {
         if (userIds.isEmpty()) return emptyList()
-        if (kind == WinterNotificationKind.COUPON_ANNOUNCED) return userIds.map(WinterNotifications::couponAnnounced)
+        if (kind == WinterNotificationKind.COUPON_ANNOUNCED) return notifications.couponAnnounced(userIds)
         val allClearIds = completionRepository.findUserIdsWithCount(userIds, WinterMission.entries.size.toLong())
-        return userIds.map { WinterNotifications.deadline(it, it in allClearIds, properties.endsAt) }
+        return notifications.deadline(userIds, allClearIds.toSet(), properties.endsAt)
     }
 
     private companion object {

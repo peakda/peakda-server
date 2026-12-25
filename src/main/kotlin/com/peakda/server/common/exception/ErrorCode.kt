@@ -108,6 +108,7 @@ enum class ErrorCode(
     WINTER_COUPON_DRAW_NOT_READY(HttpStatus.CONFLICT, "마감 뒤 모든 응모를 확인하고 당첨자를 정해야 합니다."),
     WINTER_COUPON_ALREADY_ANNOUNCED(HttpStatus.CONFLICT, "이미 당첨자를 발표했습니다."),
     WINTER_COUPON_NOT_WINNER(HttpStatus.CONFLICT, "발표한 당첨자가 아닙니다."),
+    WINTER_TEXT_INVALID(HttpStatus.BAD_REQUEST, "문구가 비어 있거나 쓸 수 없는 중괄호 { } 가 들어 있습니다."),
 
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     USER_STATUS_NOT_CHANGEABLE(HttpStatus.CONFLICT, "현재 상태에서는 변경할 수 없습니다."),
