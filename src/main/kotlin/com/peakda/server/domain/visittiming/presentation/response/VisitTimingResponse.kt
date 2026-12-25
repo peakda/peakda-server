@@ -90,7 +90,7 @@ data class VisitTimingResponse(
         val phase: FestivalPhase,
         @field:Schema(description = "시작일", example = "2026-03-27")
         val startsOn: LocalDate,
-        @field:Schema(description = "종료일", example = "2026-04-05")
+        @field:Schema(description = "종료일. 종료일이 정해지지 않았으면 시작일과 같다", example = "2026-04-05")
         val endsOn: LocalDate,
         @field:Schema(description = "명소로부터 거리(m)", example = "420")
         val distanceMeters: Int,

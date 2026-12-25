@@ -1,5 +1,6 @@
 package com.peakda.server.domain.sunrise.application
 
+import com.peakda.server.domain.festival.application.FestivalExposure
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.repository.FestivalRepository
@@ -26,7 +27,7 @@ class SunriseSpotServiceTest {
 
     @Test
     fun `좌표 있는 일출 명소를 기간과 관계없이 새해 첫 해가 빠른 순으로 주고 새해 기준일을 함께 준다`() {
-        `when`(repository.findByKindAndLatitudeIsNotNullAndLongitudeIsNotNull(FestivalKind.SUNRISE)).thenReturn(
+        `when`(repository.findExposedWithCoordinates(FestivalKind.SUNRISE, FestivalExposure.PUBLIC)).thenReturn(
             listOf(
                 spot(1, "서울 해맞이", 37.5665, 126.9780),
                 spot(2, "독도 해맞이", 37.2417, 131.8650),
@@ -47,7 +48,7 @@ class SunriseSpotServiceTest {
 
     @Test
     fun `새해 첫 해 무렵 하늘은 그 명소 격자의 일출 시각에 가까운 정시 예보로 채우고 없으면 null 이다`() {
-        `when`(repository.findByKindAndLatitudeIsNotNullAndLongitudeIsNotNull(FestivalKind.SUNRISE)).thenReturn(
+        `when`(repository.findExposedWithCoordinates(FestivalKind.SUNRISE, FestivalExposure.PUBLIC)).thenReturn(
             listOf(spot(3, "정동진 해맞이", 37.6905, 129.0345), spot(1, "서울 해맞이", 37.5665, 126.9780)),
         )
         val jeongdongjin = gridConverter.toGrid(37.6905, 129.0345)

@@ -36,6 +36,7 @@ class NearbyFestivalService(
                 maxLng = longitude + lngDelta,
                 from = today,
                 to = today.plusDays(lookaheadDays),
+                exposure = FestivalExposure.PUBLIC,
             )
             .mapNotNull { festival ->
                 val startsOn = festival.startsOn ?: return@mapNotNull null
@@ -44,7 +45,13 @@ class NearbyFestivalService(
                 val distance = haversine(latitude, longitude, lat, lng).takeIf { it <= radiusMeters }
                     ?: return@mapNotNull null
                 val endsOn = FestivalPhaseResolver.effectiveEndsOn(startsOn, festival.endsOn) ?: startsOn
-                val phase = FestivalPhaseResolver.resolve(startsOn, endsOn, today, festivalDetailProperties.endingSoonDays)
+                val phase = FestivalPhaseResolver.resolve(
+                    startsOn = startsOn,
+                    endsOn = endsOn,
+                    today = today,
+                    endingSoonDays = festivalDetailProperties.endingSoonDays,
+                    undecidedEnd = festival.hasUndecidedEnd,
+                )
                     ?.takeIf { it != FestivalPhase.ENDED }
                     ?: return@mapNotNull null
                 NearbyFestival(requireNotNull(festival.id), festival.name, festival.kind, startsOn, endsOn, phase, distance)

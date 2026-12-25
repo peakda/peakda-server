@@ -1,7 +1,10 @@
 package com.peakda.server.domain.festival.repository
 
 import com.peakda.server.common.test.IntegrationTestSupport
+import com.peakda.server.domain.festival.application.FestivalExposure
 import com.peakda.server.domain.festival.entity.Festival
+import com.peakda.server.domain.festival.entity.FestivalEditorial
+import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.entity.FestivalSeries
 import com.peakda.server.domain.festival.entity.FestivalSource
@@ -26,6 +29,9 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
     lateinit var entityManager: EntityManager
 
     @Autowired
+    lateinit var editorialRepository: FestivalEditorialRepository
+
+    @Autowired
     lateinit var seriesRepository: FestivalSeriesRepository
 
     @BeforeEach
@@ -48,13 +54,20 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
                 festival("트리", today.minusDays(5), today.plusDays(30), FestivalKind.TREE, FestivalTheme.TREE),
                 festival("미정", today.minusDays(5), today.plusDays(1), theme = FestivalTheme.FLOWER).apply { isDateConfirmed = false },
                 festival("내일 시작", today.plusDays(1), today.plusDays(40), theme = FestivalTheme.ICE),
+                festival("종료일 없는 지난 트리", today.minusDays(9), null, FestivalKind.TREE, FestivalTheme.TREE)
+                    .apply { isDateConfirmed = false },
             ),
         )
+        publish("트리", "종료일 없는 지난 트리")
+        draft("진행 중")
+        repository.saveAndFlush(festival("임시 저장 트리", today, today.plusDays(3), FestivalKind.TREE, FestivalTheme.TREE))
+            .also { saveEditorial(it, FestivalEditorialStatus.DRAFT) }
+        repository.saveAndFlush(festival("에디토리얼 없는 트리", today, today.plusDays(3), FestivalKind.TREE, FestivalTheme.TREE))
 
-        val result = repository.findExploreCandidates(today, today.plusDays(14), null, PageRequest.of(0, 10))
+        val result = repository.findExploreCandidates(today, today.plusDays(14), null, EXPOSURE, PageRequest.of(0, 10))
 
         assertThat(result.map { it.name })
-            .containsExactly("종료일 없음 오늘 행사", "진행 중", "트리", "내일 시작", "14일 뒤 시작", "미정")
+            .containsExactly("종료일 없음 오늘 행사", "진행 중", "트리", "내일 시작", "14일 뒤 시작", "미정", "종료일 없는 지난 트리")
     }
 
     @Test
@@ -68,7 +81,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             ),
         )
 
-        val result = repository.findExploreCandidates(today, today.plusDays(14), BloomCategory.CHERRY, PageRequest.of(0, 1))
+        val result = repository.findExploreCandidates(today, today.plusDays(14), BloomCategory.CHERRY, EXPOSURE, PageRequest.of(0, 1))
 
         assertThat(result.map { it.name }).containsExactly("벚꽃 축제")
     }
@@ -84,7 +97,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             ),
         )
 
-        val result = repository.findExploreCandidates(today, today.plusDays(14), null, PageRequest.of(0, 2))
+        val result = repository.findExploreCandidates(today, today.plusDays(14), null, EXPOSURE, PageRequest.of(0, 2))
 
         assertThat(result.map { it.name }).containsExactly("첫째", "둘째")
     }
@@ -170,20 +183,25 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
                     .apply { isDateConfirmed = false },
                 festival("범위 밖", LocalDate.of(2025, 12, 1), LocalDate.of(2025, 12, 9), theme = FestivalTheme.SNOW),
                 festival("시작일 없음", null, LocalDate.of(2026, 9, 5), theme = FestivalTheme.LIGHT),
+                festival("임시 저장 트리", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 5), FestivalKind.TREE, FestivalTheme.TREE),
+                festival("종료일 없는 트리", LocalDate.of(2026, 8, 1), null, FestivalKind.TREE, FestivalTheme.TREE),
+                festival("공개 일출", LocalDate.of(2026, 7, 1), null, FestivalKind.SUNRISE, FestivalTheme.SUNRISE),
             ),
         )
+        publish("종료일 없는 트리", "공개 일출")
+        draft("11월 말 종료")
         val from = LocalDate.of(2025, 12, 10)
         val to = LocalDate.of(2026, 12, 9)
 
-        val years = repository.findExploreEndedYears(from, to)
-        val months = repository.findExploreEndedMonths(LocalDate.of(2026, 1, 1), to)
-        val november = repository.findExploreEnded(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), PageRequest.of(0, 1))
+        val years = repository.findExploreEndedYears(from, to, EXPOSURE)
+        val months = repository.findExploreEndedMonths(LocalDate.of(2026, 1, 1), to, EXPOSURE)
+        val november = repository.findExploreEnded(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), EXPOSURE, PageRequest.of(0, 1))
 
         assertThat(years).containsExactly(2026, 2025)
         assertThat(months).containsExactly(11, 10)
         assertThat(november.totalElements).isEqualTo(2)
         assertThat(november.content.map { it.name }).containsExactly("11월 말 종료")
-        assertThat(repository.findExploreEnded(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), PageRequest.of(0, 10)).content.map { it.name })
+        assertThat(repository.findExploreEnded(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), EXPOSURE, PageRequest.of(0, 10)).content.map { it.name })
             .containsExactly("종료일 없는 하루 행사")
     }
 
@@ -234,7 +252,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
     }
 
     @Test
-    fun `sitemap 용 조회는 모든 종류 축제의 id와 수정 시각을 id 오름차순으로 돌려준다`() {
+    fun `sitemap 용 조회는 축제 전체와 공개한 명소의 id와 수정 시각을 id 오름차순으로 돌려준다`() {
         val saved = repository.saveAllAndFlush(
             listOf(
                 festival("첫째", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 2)),
@@ -242,15 +260,18 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
                 festival("크리스마스 트리", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), FestivalKind.TREE),
             ),
         )
+        publish("크리스마스 트리")
+        draft("첫째")
+        repository.saveAndFlush(festival("임시 저장 일출", LocalDate.of(2026, 12, 1), null, FestivalKind.SUNRISE))
 
-        val rows = repository.findByOrderByIdAsc()
+        val rows = repository.findExposedLastModified(EXPOSURE)
 
         assertThat(rows.map { it.id }).containsExactlyElementsOf(saved.map { requireNotNull(it.id) }.sorted())
         assertThat(rows.map { it.updatedAt }).doesNotContainNull()
     }
 
     @Test
-    fun `좌표 범위 조회는 기간이 겹치는 축제와 트리 명소를 모두 돌려준다`() {
+    fun `좌표 범위 조회는 기간이 겹치는 축제와 공개한 트리 명소를 모두 돌려준다`() {
         repository.saveAllAndFlush(
             listOf(
                 festival("봄꽃 축제", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 5)).placedAt(35.15, 128.66),
@@ -259,8 +280,13 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
                 festival("범위 밖 트리", LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 31), FestivalKind.TREE)
                     .placedAt(36.50, 128.66),
                 festival("기간 밖 축제", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 3)).placedAt(35.15, 128.66),
+                festival("종료일 없는 트리", LocalDate.of(2026, 11, 1), null, FestivalKind.TREE).placedAt(35.16, 128.66),
+                festival("임시 저장 트리", LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 31), FestivalKind.TREE)
+                    .placedAt(35.16, 128.66),
             ),
         )
+        publish("크리스마스 트리", "범위 밖 트리", "종료일 없는 트리")
+        draft("봄꽃 축제")
 
         val result = repository.findInBoundingBoxOverlapping(
             minLat = 35.0,
@@ -269,9 +295,10 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             maxLng = 128.8,
             from = LocalDate.of(2026, 12, 1),
             to = LocalDate.of(2026, 12, 14),
+            exposure = EXPOSURE,
         )
 
-        assertThat(result.map { it.name }).containsExactlyInAnyOrder("봄꽃 축제", "크리스마스 트리")
+        assertThat(result.map { it.name }).containsExactlyInAnyOrder("봄꽃 축제", "크리스마스 트리", "종료일 없는 트리")
     }
 
     @Test
@@ -284,6 +311,7 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             placed("진행 중 트리", today.minusDays(10), today.plusDays(10)),
             placed("종료 당일 일출", today.minusDays(10), today, FestivalKind.SUNRISE),
             placed("종료일 없는 오늘 트리", today, null),
+            placed("종료일 없는 지난 트리", today.minusDays(1), null),
             placed("종료일 없는 예정 일출", today.plusDays(10), null, FestivalKind.SUNRISE),
             placed("종료한 일출", today.minusDays(10), today.minusDays(1), FestivalKind.SUNRISE),
             placed("종료일 없는 지난 일출", today.minusDays(30), null, FestivalKind.SUNRISE),
@@ -292,7 +320,6 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
         )
         val excluded = listOf(
             placed("종료한 트리", today.minusDays(10), today.minusDays(1)),
-            placed("종료일 없는 지난 트리", today.minusDays(1), null),
             placed("일반 축제", today, today, FestivalKind.FESTIVAL),
             placed("날짜 미상", null, null),
             placed("남쪽 밖", today, today).placedAt(34.999, 128.66),
@@ -302,7 +329,14 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             placed("위도 없음", today, today).apply { latitude = null },
             placed("경도 없음", today, today).apply { longitude = null },
         )
-        repository.saveAllAndFlush(included + excluded)
+        val hidden = listOf(
+            placed("임시 저장 트리", today, today.plusDays(1)),
+            placed("임시 저장 일출", today, null, FestivalKind.SUNRISE),
+        )
+        repository.saveAllAndFlush(included + excluded + hidden)
+        (included + excluded).forEach { saveEditorial(it, FestivalEditorialStatus.PUBLISHED) }
+        hidden.forEach { saveEditorial(it, FestivalEditorialStatus.DRAFT) }
+        entityManager.flush()
         entityManager.clear()
 
         val result = repository.findInBoundingBoxEndingOnOrAfter(
@@ -310,9 +344,39 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
             minLat = 35.0, maxLat = 35.3, minLng = 128.5, maxLng = 128.8,
             from = today,
             openEndedKinds = listOf(FestivalKind.SUNRISE),
+            exposure = EXPOSURE,
         )
 
         assertThat(result.map { it.name }).containsExactlyElementsOf(included.map { it.name })
+    }
+
+    @Test
+    fun `좌표 있는 일출 명소 조회는 공개한 명소만 돌려준다`() {
+        val day = LocalDate.of(2026, 12, 1)
+        repository.saveAllAndFlush(
+            listOf(
+                festival("공개 일출", day, null, FestivalKind.SUNRISE).placedAt(35.15, 128.66),
+                festival("좌표 없는 일출", day, null, FestivalKind.SUNRISE),
+                festival("에디토리얼 없는 일출", day, null, FestivalKind.SUNRISE).placedAt(35.15, 128.66),
+                festival("공개 트리", day, null, FestivalKind.TREE).placedAt(35.15, 128.66),
+            ),
+        )
+        publish("공개 일출", "좌표 없는 일출", "공개 트리")
+
+        assertThat(repository.findExposedWithCoordinates(FestivalKind.SUNRISE, EXPOSURE).map { it.name })
+            .containsExactly("공개 일출")
+    }
+
+    private fun publish(vararg names: String) {
+        repository.findAll().filter { it.name in names }.forEach { saveEditorial(it, FestivalEditorialStatus.PUBLISHED) }
+    }
+
+    private fun draft(name: String) {
+        saveEditorial(repository.findAll().single { it.name == name }, FestivalEditorialStatus.DRAFT)
+    }
+
+    private fun saveEditorial(festival: Festival, status: FestivalEditorialStatus) {
+        editorialRepository.saveAndFlush(FestivalEditorial(festivalId = requireNotNull(festival.id), status = status))
     }
 
     private fun Festival.placedAt(lat: Double, lng: Double): Festival = apply {
@@ -364,5 +428,6 @@ class FestivalRepositoryTest : IntegrationTestSupport() {
         private const val NAME = "봄꽃 축제"
         private const val VENUE = "중앙광장"
         private const val START_DATE = "2026-05-01"
+        private val EXPOSURE = FestivalExposure.PUBLIC
     }
 }

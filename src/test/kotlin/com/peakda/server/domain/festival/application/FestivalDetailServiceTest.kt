@@ -7,6 +7,7 @@ import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.entity.FestivalHighlight
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.exception.FestivalNotFoundException
+import com.peakda.server.domain.festival.landmark.application.LandmarkDetailService
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
 import com.peakda.server.domain.festival.repository.FestivalHighlightRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
@@ -17,6 +18,7 @@ import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.test.util.ReflectionTestUtils
 import java.time.LocalDate
@@ -27,11 +29,13 @@ class FestivalDetailServiceTest {
     private val festivalRepository = mock(FestivalRepository::class.java)
     private val festivalEditorialRepository = mock(FestivalEditorialRepository::class.java)
     private val festivalHighlightRepository = mock(FestivalHighlightRepository::class.java)
+    private val landmarkDetailService = mock(LandmarkDetailService::class.java)
     private val objectKeyUrlResolver = mock(ObjectKeyUrlResolver::class.java)
     private val service = FestivalDetailService(
         festivalRepository,
         festivalEditorialRepository,
         festivalHighlightRepository,
+        landmarkDetailService,
         FestivalDetailProperties(endingSoonDays = 7),
         objectKeyUrlResolver,
     )
@@ -68,7 +72,7 @@ class FestivalDetailServiceTest {
     @Test
     fun `트리 명소도 상세를 조회할 수 있고 종류를 TREE로 돌려준다`() {
         stubFestival(festival(FESTIVAL_ID, STARTS_ON, ENDS_ON, FestivalKind.TREE))
-        stubNoEditorial()
+        stubPublishedEditorial()
 
         val response = service.detail(FESTIVAL_ID, STARTS_ON)
 
@@ -81,7 +85,7 @@ class FestivalDetailServiceTest {
         val tree = festival(FESTIVAL_ID, STARTS_ON, ENDS_ON, FestivalKind.TREE)
         tree.name = "벚꽃 크리스마스 트리"
         stubFestival(tree)
-        stubNoEditorial()
+        stubPublishedEditorial()
 
         val response = service.detail(FESTIVAL_ID, STARTS_ON)
 
@@ -94,7 +98,7 @@ class FestivalDetailServiceTest {
         val sunrise = festival(FESTIVAL_ID, STARTS_ON, ENDS_ON, FestivalKind.SUNRISE)
         sunrise.name = "벚꽃 일출 명소"
         stubFestival(sunrise)
-        stubNoEditorial()
+        stubPublishedEditorial()
 
         val response = service.detail(FESTIVAL_ID, STARTS_ON)
 
@@ -170,7 +174,7 @@ class FestivalDetailServiceTest {
     @Test
     fun `일출 명소는 기간 없이 상시라 기간과 진행 단계를 비운다`() {
         stubFestival(festival(FESTIVAL_ID, STARTS_ON, ENDS_ON, FestivalKind.SUNRISE))
-        stubNoEditorial()
+        stubPublishedEditorial()
 
         val response = service.detail(FESTIVAL_ID, ENDS_ON.plusDays(30))
 
@@ -227,6 +231,50 @@ class FestivalDetailServiceTest {
 
     private fun stubFestival(festival: Festival) {
         `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival))
+    }
+
+    @Test
+    fun `공개하지 않은 트리·일출 명소는 찾을 수 없음 예외다`() {
+        listOf(FestivalKind.TREE, FestivalKind.SUNRISE).forEach { kind ->
+            stubFestival(festival(FESTIVAL_ID, STARTS_ON, ENDS_ON, kind))
+            stubNoEditorial()
+
+            assertThatThrownBy { service.detail(FESTIVAL_ID, STARTS_ON) }.isInstanceOf(FestivalNotFoundException::class.java)
+        }
+        verifyNoInteractions(landmarkDetailService)
+    }
+
+    @Test
+    fun `종료일이 없는 트리는 시작 전에만 단계를 주고 시작한 뒤에는 단계와 종료 관련 값을 비운다`() {
+        stubFestival(festival(FESTIVAL_ID, STARTS_ON, endsOn = null, FestivalKind.TREE))
+        stubPublishedEditorial()
+
+        val upcoming = service.detail(FESTIVAL_ID, STARTS_ON.minusDays(3))
+        val started = service.detail(FESTIVAL_ID, STARTS_ON.plusDays(20))
+
+        assertThat(upcoming.phase).isEqualTo(FestivalPhase.UPCOMING)
+        assertThat(upcoming.dDay).isEqualTo(3L)
+        assertThat(upcoming.durationDays).isNull()
+        assertThat(started.startsOn).isEqualTo(STARTS_ON)
+        assertThat(started.phase).isNull()
+        assertThat(started.dDay).isNull()
+        assertThat(started.endsInDays).isNull()
+        assertThat(started.durationDays).isNull()
+    }
+
+    @Test
+    fun `축제는 명소 정보를 조회하지 않고 비워 둔다`() {
+        stubFestival(festival(FESTIVAL_ID, STARTS_ON, ENDS_ON))
+        stubNoEditorial()
+
+        assertThat(service.detail(FESTIVAL_ID, STARTS_ON).landmark).isNull()
+        verifyNoInteractions(landmarkDetailService)
+    }
+
+    private fun stubPublishedEditorial() {
+        `when`(
+            festivalEditorialRepository.findByFestivalIdAndStatus(FESTIVAL_ID, FestivalEditorialStatus.PUBLISHED),
+        ).thenReturn(editorial(EDITORIAL_ID, FestivalEditorialStatus.PUBLISHED))
     }
 
     private fun stubNoEditorial() {

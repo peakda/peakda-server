@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.peakda.server.domain.festival.application.FestivalPhase
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.seasonal.entity.BloomCategory
+import com.peakda.server.domain.festival.landmark.application.LandmarkDetailView
+import com.peakda.server.domain.festival.landmark.presentation.response.LandmarkDetailResponse
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDate
 
@@ -46,12 +48,12 @@ data class FestivalDetailResponse(
     val endsOn: LocalDate?,
 
     @field:Schema(
-        description = "시작일부터 종료일까지 양 끝 날짜를 포함한 기간 일수. 판정할 수 없으면 null",
+        description = "시작일부터 종료일까지 양 끝 날짜를 포함한 기간 일수. 판정할 수 없거나 종료일이 없는 트리 명소면 null",
         example = "31",
     )
     val durationDays: Int?,
 
-    @field:Schema(description = "서버가 판정한 축제 상태. 시작일을 판정할 수 없거나 일출 명소면 null", example = "ENDING_SOON")
+    @field:Schema(description = "서버가 판정한 축제 상태. 시작일을 판정할 수 없거나 일출 명소면 null. 종료일이 없는 트리 명소는 시작 전에만 UPCOMING 이고 시작한 뒤에는 null", example = "ENDING_SOON")
     val phase: FestivalPhase?,
 
     @field:Schema(description = "날짜 확정 여부. false 면 일정 미정 행사다", example = "true")
@@ -64,7 +66,7 @@ data class FestivalDetailResponse(
     @field:Schema(description = "UPCOMING일 때 시작까지 남은 일수. 그 외에는 null", example = "12")
     val dDay: Long?,
 
-    @field:Schema(description = "진행 중일 때 종료까지 남은 일수. 그 외에는 null", example = "5")
+    @field:Schema(description = "진행 중일 때 종료까지 남은 일수. 종료일이 없는 트리 명소와 그 외에는 null", example = "5")
     val endsInDays: Long?,
 
     @field:Schema(
@@ -72,7 +74,12 @@ data class FestivalDetailResponse(
         example = "null",
     )
     val editorial: FestivalEditorialResponse?,
+
+    @field:Schema(description = "트리·일출 명소 정보. 축제·행사면 null")
+    val landmark: LandmarkDetailResponse? = null,
 ) {
+    fun withLandmark(view: LandmarkDetailView?): FestivalDetailResponse = copy(landmark = view?.let(LandmarkDetailResponse::from))
+
     @Schema(description = "사람이 작성한 축제 운영·에디토리얼 정보")
     data class FestivalEditorialResponse(
         @field:Schema(

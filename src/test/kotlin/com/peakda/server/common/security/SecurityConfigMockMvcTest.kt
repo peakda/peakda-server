@@ -139,7 +139,7 @@ class SecurityConfigMockMvcTest {
         "/api/search/spots", "/api/search/trending", "/api/seasonal/blooms",
         "/api/seasonal/blooms/peak", "/api/seasonal/blooms/calendar", "/api/plants",
         "/api/plants/search", "/api/spots/preview", "/api/spots/records", "/api/sitemap",
-        "/api/collection/flowers", "/api/sunrise/spots",
+        "/api/collection/flowers", "/api/sunrise/spots", "/api/festivals/12", "/api/festivals/12/timing",
     ])
     fun `public browsing GET routes are permitted`(path: String) {
         mockMvc.get(path).andExpect { status { isOk() } }
@@ -238,7 +238,7 @@ class SecurityConfigMockMvcTest {
             "/api/search/spots", "/api/search/trending", "/api/seasonal/blooms",
             "/api/seasonal/blooms/peak", "/api/seasonal/blooms/calendar", "/api/plants",
             "/api/plants/search", "/api/spots/preview", "/api/spots/records", "/api/sitemap",
-            "/api/collection/flowers", "/api/sunrise/spots",
+            "/api/collection/flowers", "/api/sunrise/spots", "/api/festivals/12", "/api/festivals/12/timing",
         )
         fun browse(): ResponseEntity<Unit> = ResponseEntity.ok().build()
 
