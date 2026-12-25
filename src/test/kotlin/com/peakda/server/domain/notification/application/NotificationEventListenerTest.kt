@@ -29,7 +29,10 @@ class NotificationEventListenerTest {
     private val userRepository = mock(UserRepository::class.java)
     private val deviceTokenRepository = mock(DeviceTokenRepository::class.java)
     private val pushSender = mock(PushSender::class.java)
-    private val listener = NotificationEventListener(notificationService, userRepository, deviceTokenRepository, pushSender)
+    private val listener = NotificationEventListener(
+        userRepository,
+        NotificationPublisher(notificationService, deviceTokenRepository, pushSender),
+    )
 
     private val captor: ArgumentCaptor<CreateNotificationCommand> =
         ArgumentCaptor.forClass(CreateNotificationCommand::class.java)
