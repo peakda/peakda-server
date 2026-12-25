@@ -94,6 +94,11 @@ enum class ErrorCode(
     NOTICE_NOT_EDITABLE(HttpStatus.CONFLICT, "발송이 시작된 공지는 수정할 수 없습니다."),
     NOTICE_ALREADY_DISPATCHED(HttpStatus.CONFLICT, "이미 발송된 공지입니다."),
 
+    WINTER_EVENT_ENDED(HttpStatus.CONFLICT, "겨울 이벤트가 마감되었습니다."),
+    WINTER_BINGO_NOT_STARTED(HttpStatus.CONFLICT, "겨울 빙고를 먼저 시작해야 합니다."),
+    WINTER_INVITE_NOT_FOUND(HttpStatus.NOT_FOUND, "초대를 찾을 수 없습니다."),
+    WINTER_INVITE_INVALID(HttpStatus.BAD_REQUEST, "초대할 수 없는 미션이거나 겨울 명소가 아닙니다."),
+
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     USER_STATUS_NOT_CHANGEABLE(HttpStatus.CONFLICT, "현재 상태에서는 변경할 수 없습니다."),
     ADMIN_SELF_ACTION_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "관리자 본인 계정에는 적용할 수 없습니다."),

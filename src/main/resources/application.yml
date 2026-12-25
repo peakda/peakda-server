@@ -326,6 +326,9 @@ peakda:
     favorite:
       banner-lead-days: 7
       photo-limit: 4
+  winter-event:
+    ends-at: 2027-02-28T15:00:00Z # 한국 시간 2027-03-01 00:00
+    backfill-from: 2026-11-30T15:00:00Z # 한국 시간 2026-12-01 00:00
   explore:
     peak-now-size: 10
     next-week-size: 5

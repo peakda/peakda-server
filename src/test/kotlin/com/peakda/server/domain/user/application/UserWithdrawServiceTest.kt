@@ -13,6 +13,7 @@ import com.peakda.server.domain.spot.application.SpotFavoriteService
 import com.peakda.server.domain.spot.application.SpotRecordService
 import com.peakda.server.domain.user.entity.User
 import com.peakda.server.domain.user.repository.UserRepository
+import com.peakda.server.domain.winter.application.WinterUserDataService
 import jakarta.servlet.http.HttpServletResponse
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.inOrder
@@ -39,6 +40,7 @@ class UserWithdrawServiceTest {
         bloomTimingAlertService = mock(BloomTimingAlertService::class.java),
         flowerAlertSubscriptionService = mock(FlowerAlertSubscriptionService::class.java),
         deviceTokenService = mock(DeviceTokenService::class.java),
+        winterUserDataService = mock(WinterUserDataService::class.java),
         authSessionService = mock(AuthSessionService::class.java),
         cookieProperties = CookieProperties(domain = null, secure = false, sameSite = "Lax"),
         eventPublisher = eventPublisher,

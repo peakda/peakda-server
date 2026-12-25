@@ -84,6 +84,11 @@ interface SpotRecordRepository : JpaRepository<SpotRecord, Long> {
         observedFrom: LocalDate,
     ): List<SpotRecordBloomStageRow>
 
+    @Query(
+        "SELECT DISTINCT r.spotId FROM SpotRecord r WHERE r.userId = :userId AND r.status = :status AND r.publishedAt >= :since",
+    )
+    fun findDistinctSpotIdsPublishedSince(userId: Long, status: SpotRecordStatus, since: Instant): List<Long>
+
     fun countBySpotIdAndStatus(spotId: Long, status: SpotRecordStatus): Long
     fun findBySpotIdAndStatusOrderByCreatedAtDesc(
         spotId: Long,

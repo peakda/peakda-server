@@ -38,6 +38,7 @@ class SpotRecordService(
     private val photoAccess: SpotRecordPhotoAccessService,
     private val responseAssembler: SpotRecordResponseAssembler,
     private val eventPublisher: ApplicationEventPublisher,
+    private val missionTracker: SpotMissionTracker,
 ) {
 
     fun create(command: CreateSpotRecordCommand): SpotRecordResponse {
@@ -86,8 +87,8 @@ class SpotRecordService(
         val recordId = requireNotNull(record.id)
         replacePlants(recordId, command.plantIds)
         replacePhotos(recordId, command.userId, command.photoKeys)
-        if (record.status == SpotRecordStatus.PUBLISHED) publishEvent(record, command.plantIds)
-        return responseAssembler.assemble(record, command.userId)
+        val completedMissions = if (record.status == SpotRecordStatus.PUBLISHED) onPublished(record, command.plantIds) else emptyList()
+        return responseAssembler.assemble(record, command.userId).copy(completedMissions = completedMissions)
     }
 
     fun update(command: UpdateSpotRecordCommand): SpotRecordResponse {
@@ -125,8 +126,8 @@ class SpotRecordService(
         )
         record.status = SpotRecordStatus.PUBLISHED
         record.publishedAt = Instant.now()
-        publishEvent(record, plantIds)
-        return responseAssembler.assemble(record, userId)
+        val completedMissions = onPublished(record, plantIds)
+        return responseAssembler.assemble(record, userId).copy(completedMissions = completedMissions)
     }
 
     fun delete(recordId: Long, userId: Long) {
@@ -180,10 +181,11 @@ class SpotRecordService(
         return page.map { record -> summariesById.getValue(requireNotNull(record.id)) }.toPageResponse()
     }
 
-    private fun publishEvent(record: SpotRecord, plantIds: List<Long>) {
+    private fun onPublished(record: SpotRecord, plantIds: List<Long>): List<String> {
         eventPublisher.publishEvent(
             SpotRecordPublishedEvent(requireNotNull(record.id), record.userId, requireNotNull(record.visitedDate), plantIds),
         )
+        return missionTracker.onRecordPublished(record.userId, record.spotId)
     }
 
     private fun loadOwned(recordId: Long, userId: Long): SpotRecord {

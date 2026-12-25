@@ -42,6 +42,8 @@ class SpotRecordServiceTest {
     private val responseAssembler = mock(SpotRecordResponseAssembler::class.java)
     private val eventPublisher = mock(ApplicationEventPublisher::class.java)
 
+    private val missionTracker = mock(SpotMissionTracker::class.java)
+
     private val service = SpotRecordService(
         spotRecordRepository,
         spotRecordPhotoRepository,
@@ -52,6 +54,7 @@ class SpotRecordServiceTest {
         photoAccess,
         responseAssembler,
         eventPublisher,
+        missionTracker,
     )
 
     @Test
@@ -296,6 +299,23 @@ class SpotRecordServiceTest {
 
         assertThat(draft.status).isEqualTo(SpotRecordStatus.PUBLISHED)
         assertThat(draft.bloomStage).isNull()
+    }
+
+    @Test
+    fun `게시로 새로 채운 미션을 응답에 담고 임시저장이면 판정하지 않는다`() {
+        val draft = record(1L, OWNER_ID, SpotRecordStatus.DRAFT)
+        val spotInput = spotInput()
+        `when`(spotService.findExisting(spotInput)).thenReturn(spot(100L))
+        `when`(spotService.findOrCreate(spotInput)).thenReturn(spot(100L))
+        `when`(spotRecordRepository.findByUserIdAndStatusForUpdate(OWNER_ID, SpotRecordStatus.DRAFT)).thenReturn(draft)
+        `when`(photoAccess.lockForChange(OWNER_ID, emptySet(), setOf("photo.jpg"))).thenReturn(emptyMap())
+        `when`(responseAssembler.assemble(draft, OWNER_ID)).thenReturn(response(1L))
+        `when`(missionTracker.onRecordPublished(OWNER_ID, 100L)).thenReturn(listOf("record_winter", "record_tree"))
+
+        assertThat(service.create(createCommand(spotInput, null)).completedMissions).isEmpty()
+        org.mockito.Mockito.verifyNoInteractions(missionTracker)
+
+        assertThat(service.create(publishWithoutBloom(spotInput)).completedMissions).containsExactly("record_winter", "record_tree")
     }
 
     @Test
