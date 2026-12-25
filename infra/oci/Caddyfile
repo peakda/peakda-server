@@ -127,3 +127,9 @@ sunrise.peakda.com {
 	header -Server
 	reverse_proxy peakda-sunrise:3000
 }
+
+winter.peakda.com {
+	encode gzip
+	header -Server
+	reverse_proxy peakda-winter:3000
+}
