@@ -8,10 +8,13 @@ import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalEditorial
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.entity.FestivalKind
+import com.peakda.server.domain.festival.entity.FestivalTheme
+import com.peakda.server.domain.seasonal.entity.BloomCategory
 import com.peakda.server.domain.festival.entity.FestivalSource
 import com.peakda.server.domain.festival.exception.FestivalDuplicatedException
 import com.peakda.server.domain.festival.exception.FestivalInvalidCoordinatesException
 import com.peakda.server.domain.festival.exception.FestivalInvalidPeriodException
+import com.peakda.server.domain.festival.exception.FestivalManagedAsLandmarkException
 import com.peakda.server.domain.festival.exception.FestivalNotEditableException
 import com.peakda.server.domain.festival.exception.FestivalNotFoundException
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
@@ -45,6 +48,7 @@ class FestivalAdminServiceTest {
         festivalHighlightRepository,
         adminAuditRecorder,
         FestivalDetailProperties(endingSoonDays = 7),
+        mock(FestivalSeriesAssigner::class.java),
     )
 
     @Test
@@ -60,7 +64,7 @@ class FestivalAdminServiceTest {
         verify(festivalRepository).saveAndFlush(captor.capture() ?: festival(Long.MIN_VALUE, FestivalSource.MANUAL))
         val saved = captor.value
         assertThat(saved.source).isEqualTo(FestivalSource.MANUAL)
-        assertThat(saved.kind).isEqualTo(FestivalKind.TREE)
+        assertThat(saved.kind).isEqualTo(FestivalKind.FESTIVAL)
         assertThat(saved.name).isEqualTo("더현대 서울 크리스마스 트리")
         assertThat(saved.startDate).isEqualTo("2026-11-14")
         assertThat(saved.endDate).isEqualTo("2027-01-04")
@@ -72,17 +76,24 @@ class FestivalAdminServiceTest {
     }
 
     @Test
-    fun `일출 명소를 직접 등록하면 SUNRISE 종류를 보존한다`() {
-        `when`(festivalRepository.saveAndFlush(anyFestival())).thenAnswer { invocation ->
-            invocation.getArgument<Festival>(0).also { ReflectionTestUtils.setField(it, "id", FESTIVAL_ID) }
-        }
+    fun `트리·일출 명소는 축제 관리에서 등록하거나 그쪽으로 바꿀 수 없다`() {
+        assertThatThrownBy { service.create(ADMIN_ID, command(kind = FestivalKind.SUNRISE)) }
+            .isInstanceOf(FestivalManagedAsLandmarkException::class.java)
+        `when`(festivalRepository.findById(FESTIVAL_ID))
+            .thenReturn(Optional.of(festival(FESTIVAL_ID, FestivalSource.MANUAL)))
+        assertThatThrownBy { service.update(ADMIN_ID, FESTIVAL_ID, command(kind = FestivalKind.TREE)) }
+            .isInstanceOf(FestivalManagedAsLandmarkException::class.java)
+        verify(festivalRepository, never()).saveAndFlush(anyFestival())
+        verifyNoInteractions(adminAuditRecorder)
+    }
 
-        service.create(ADMIN_ID, command(kind = FestivalKind.SUNRISE))
+    @Test
+    fun `이미 트리·일출 명소인 행은 축제 관리에서 수정할 수 없다`() {
+        val tree = festival(FESTIVAL_ID, FestivalSource.MANUAL).apply { kind = FestivalKind.TREE }
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(tree))
 
-        val captor = ArgumentCaptor.forClass(Festival::class.java)
-        verify(festivalRepository).saveAndFlush(captor.capture() ?: festival(Long.MIN_VALUE, FestivalSource.MANUAL))
-        assertThat(captor.value.kind).isEqualTo(FestivalKind.SUNRISE)
-        assertThat(captor.value.source).isEqualTo(FestivalSource.MANUAL)
+        assertThatThrownBy { service.update(ADMIN_ID, FESTIVAL_ID, command()) }
+            .isInstanceOf(FestivalManagedAsLandmarkException::class.java)
     }
 
     @Test
@@ -152,6 +163,30 @@ class FestivalAdminServiceTest {
     }
 
     @Test
+    fun `수정 요청에 날짜 확정 여부가 없으면 기존 값을 유지한다`() {
+        val festival = festival(FESTIVAL_ID, FestivalSource.MANUAL).apply { isDateConfirmed = false }
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival))
+        `when`(festivalRepository.findByNameAndVenueAndStartDate(NAME, VENUE, "2026-11-14")).thenReturn(festival)
+
+        service.update(ADMIN_ID, FESTIVAL_ID, command())
+
+        assertThat(festival.isDateConfirmed).isFalse()
+    }
+
+    @Test
+    fun `수정하면 날짜 확정 여부를 저장하고 종류와 이름으로 탐색 묶음을 다시 정한다`() {
+        val festival = festival(FESTIVAL_ID, FestivalSource.MANUAL)
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival))
+        `when`(festivalRepository.findByNameAndVenueAndStartDate("진해 벚꽃 축제", VENUE, "2026-11-14")).thenReturn(festival)
+
+        service.update(ADMIN_ID, FESTIVAL_ID, command(kind = FestivalKind.FESTIVAL).copy(name = "진해 벚꽃 축제", isDateConfirmed = false))
+
+        assertThat(festival.isDateConfirmed).isFalse()
+        assertThat(festival.theme).isEqualTo(FestivalTheme.FLOWER)
+        assertThat(festival.bloomCategory).isEqualTo(BloomCategory.CHERRY)
+    }
+
+    @Test
     fun `공공데이터 축제는 수정하지 않는다`() {
         val festival = festival(FESTIVAL_ID, FestivalSource.PUBLIC_DATA)
         `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival))
@@ -209,7 +244,7 @@ class FestivalAdminServiceTest {
     }
 
     private fun command(
-        kind: FestivalKind = FestivalKind.TREE,
+        kind: FestivalKind = FestivalKind.FESTIVAL,
         endsOn: LocalDate? = ENDS_ON,
         latitude: Double? = 37.5259,
         longitude: Double? = 126.9284,
@@ -240,7 +275,7 @@ class FestivalAdminServiceTest {
             latitude = 37.0,
             longitude = 127.0,
             source = source,
-            kind = FestivalKind.TREE,
+            kind = FestivalKind.FESTIVAL,
         )
         ReflectionTestUtils.setField(festival, "id", id)
         return festival

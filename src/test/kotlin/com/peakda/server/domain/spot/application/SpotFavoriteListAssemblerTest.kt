@@ -157,8 +157,8 @@ class SpotFavoriteListAssemblerTest {
 
     @Test
     fun `배너 문구는 스팟명 종성에 따라 이와 가를 고른다`() {
-        assertThat(SpotFavoriteBannerMessage.imminent("서울")).isEqualTo("서울이 곧 만개해요")
-        assertThat(SpotFavoriteBannerMessage.imminent("여의도")).isEqualTo("여의도가 곧 만개해요")
+        assertThat(SpotFavoriteBannerMessage.imminent("서울")).isEqualTo("서울이 곧 절정이에요")
+        assertThat(SpotFavoriteBannerMessage.imminent("여의도")).isEqualTo("여의도가 곧 절정이에요")
     }
 
     @Test

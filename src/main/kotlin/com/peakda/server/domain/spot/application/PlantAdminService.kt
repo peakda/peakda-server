@@ -74,6 +74,11 @@ class PlantAdminService(
             changes += "collectionFlower: ${plant.collectionFlower?.name ?: "없음"} → ${collectionFlower?.name ?: "없음"}"
             plant.collectionFlower = collectionFlower
         }
+        val flowerKey = if (command.clearFlowerKey) null else command.flowerKey ?: plant.flowerKey
+        if (plant.flowerKey != flowerKey) {
+            changes += "flowerKey: ${plant.flowerKey?.name ?: "없음"} → ${flowerKey?.name ?: "없음"}"
+            plant.flowerKey = flowerKey
+        }
         command.seasons?.let { seasons ->
             val beforeSeasons = plant.seasons.toSet()
             plant.seasons.clear()

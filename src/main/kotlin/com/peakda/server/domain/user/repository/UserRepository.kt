@@ -17,6 +17,9 @@ interface UserRepository : JpaRepository<User, Long>, UserSearch {
     fun existsByIdAndStatusNot(id: Long, status: UserStatus): Boolean
     fun findTop500ByStatusAndIdGreaterThanOrderByIdAsc(status: UserStatus, id: Long): List<User>
 
+    @Query("select u.id from User u where u.id in :ids and u.status = :status")
+    fun findIdsByIdInAndStatus(@Param("ids") ids: Collection<Long>, @Param("status") status: UserStatus): List<Long>
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :userId")
     fun findByIdForUpdate(@Param("userId") userId: Long): User?

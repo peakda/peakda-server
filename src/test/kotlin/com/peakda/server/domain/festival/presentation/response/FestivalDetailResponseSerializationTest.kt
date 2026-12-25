@@ -23,6 +23,8 @@ class FestivalDetailResponseSerializationTest {
             endsOn = null,
             durationDays = null,
             phase = null,
+            isDateConfirmed = true,
+            festivalSeriesId = null,
             dDay = 12L,
             endsInDays = null,
             editorial = null,

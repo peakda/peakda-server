@@ -168,6 +168,21 @@ class FestivalDetailServiceTest {
     }
 
     @Test
+    fun `일출 명소는 기간 없이 상시라 기간과 진행 단계를 비운다`() {
+        stubFestival(festival(FESTIVAL_ID, STARTS_ON, ENDS_ON, FestivalKind.SUNRISE))
+        stubNoEditorial()
+
+        val response = service.detail(FESTIVAL_ID, ENDS_ON.plusDays(30))
+
+        assertThat(response.startsOn).isNull()
+        assertThat(response.endsOn).isNull()
+        assertThat(response.phase).isNull()
+        assertThat(response.durationDays).isNull()
+        assertThat(response.dDay).isNull()
+        assertThat(response.endsInDays).isNull()
+    }
+
+    @Test
     fun `시작일을 판정할 수 없으면 날짜 파생 필드가 모두 null이다`() {
         stubFestival(festival(FESTIVAL_ID, startsOn = null, endsOn = ENDS_ON))
         stubNoEditorial()

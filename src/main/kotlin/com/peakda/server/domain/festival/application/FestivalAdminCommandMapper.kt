@@ -16,6 +16,7 @@ fun SaveFestivalRequest.toCommand(): SaveFestivalCommand =
         phoneNumber = phoneNumber.trimToNull(),
         hostOrganization = hostOrganization.trimToNull(),
         organizingInstitution = organizingInstitution.trimToNull(),
+        isDateConfirmed = isDateConfirmed,
     )
 
 private fun String?.trimToNull(): String? = this?.trim()?.ifEmpty { null }

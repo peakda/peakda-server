@@ -39,10 +39,10 @@ data class FestivalDetailResponse(
     @field:Schema(description = "꽃 카테고리 표시명. 카테고리가 없으면 null", example = "벚꽃")
     val displayName: String?,
 
-    @field:Schema(description = "정규화된 축제 시작일. 파싱할 수 없으면 null", example = "2026-07-18")
+    @field:Schema(description = "정규화된 축제 시작일. 파싱할 수 없거나 일출 명소(기간 없음)면 null", example = "2026-07-18")
     val startsOn: LocalDate?,
 
-    @field:Schema(description = "정규화된 축제 종료일. 없거나 파싱할 수 없으면 null", example = "2026-08-17")
+    @field:Schema(description = "정규화된 축제 종료일. 없거나 파싱할 수 없거나 일출 명소면 null", example = "2026-08-17")
     val endsOn: LocalDate?,
 
     @field:Schema(
@@ -51,8 +51,14 @@ data class FestivalDetailResponse(
     )
     val durationDays: Int?,
 
-    @field:Schema(description = "서버가 판정한 축제 상태. 시작일을 판정할 수 없으면 null", example = "ENDING_SOON")
+    @field:Schema(description = "서버가 판정한 축제 상태. 시작일을 판정할 수 없거나 일출 명소면 null", example = "ENDING_SOON")
     val phase: FestivalPhase?,
+
+    @field:Schema(description = "날짜 확정 여부. false 면 일정 미정 행사다", example = "true")
+    val isDateConfirmed: Boolean,
+
+    @field:Schema(description = "같은 축제의 연도별 회차를 묶는 id. 아직 묶이지 않았으면 null", example = "31")
+    val festivalSeriesId: Long?,
 
     @get:JsonProperty("dDay")
     @field:Schema(description = "UPCOMING일 때 시작까지 남은 일수. 그 외에는 null", example = "12")

@@ -13,6 +13,7 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 미디어 | OCI Object Storage `peakda-prod-media`(공개 읽기). `cdn.peakda.com` → Caddy → `media-cache`(nginx 디스크 캐시 2GB) → Object Storage |
 | 미니게임 | `play.peakda.com` → Caddy → Cloudflare Workers `play-peakda.peakda.workers.dev`(웹소켓 `/ws` 포함). 게임 코드·배포는 별도 프로젝트 |
 | 관리자 화면 | `admin.peakda.com`·`admin-dev.peakda.com` → Caddy 정적 서빙(`/opt/peakda/admin`). 아래 "관리자 화면" |
+| 새해 일출 이벤트 | `sunrise.peakda.com` → Caddy → `peakda-sunrise` 컨테이너(`/opt/peakda-sunrise`, 별도 compose). 코드·배포는 `peakda/peakda-sunrise` 저장소 |
 | 개발 서버 | `api-dev.peakda.com` 블록은 `/opt/peakda-dev/Caddy.public` 에 있고, 운영 배포가 Caddyfile 에 덧붙여 함께 검증한다 |
 | 백업 | 6시간마다 PostgreSQL 덤프·Redis 스냅샷 → `peakda-prod-backup`(30일 보관) |
 | DNS | 가비아 DNS (등록처와 같은 곳) |

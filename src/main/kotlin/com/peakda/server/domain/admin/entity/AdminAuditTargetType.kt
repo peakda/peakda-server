@@ -6,6 +6,7 @@ enum class AdminAuditTargetType {
     USER,
     PLANT,
     CURATION,
+    CARD_NEWS,
     FESTIVAL,
     NOTICE,
     SCHEDULER_JOB,

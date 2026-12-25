@@ -24,6 +24,8 @@ data class FeedRecordSummaryResponse(
     val memo: String?,
     @field:Schema(description = "관련 콘텐츠 링크 (없으면 null)")
     val contentLink: FeedRecordResponse.ContentLink? = null,
+    @field:Schema(description = "제휴 상품 링크 (없으면 null)")
+    val affiliateLink: FeedRecordResponse.AffiliateLink? = null,
     @field:Schema(description = "기록된 식물")
     val plants: List<FeedRecordResponse.PlantSummary>,
     @field:Schema(description = "대표(첫 번째) 사진 — 없으면 null")
@@ -34,7 +36,8 @@ data class FeedRecordSummaryResponse(
             "\"url\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/main.jpg\",\"sortOrder\":1," +
             "\"variants\":{\"thumbnail\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/thumbnail.jpg\"," +
             "\"medium\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/medium.jpg\"," +
-            "\"main\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/main.jpg\"}}]",
+            "\"main\":\"https://cdn.peakda.com/spot-records/7/2026/09/9b1deb4d/main.jpg\"}," +
+            "\"width\":1200,\"height\":1600}]",
     )
     val photos: List<FeedRecordResponse.PhotoEntry> = emptyList(),
     @field:Schema(description = "기록 상태", example = "PUBLISHED")

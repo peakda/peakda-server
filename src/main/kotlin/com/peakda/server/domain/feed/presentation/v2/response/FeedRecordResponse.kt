@@ -1,7 +1,11 @@
 package com.peakda.server.domain.feed.presentation.v2.response
 
+import com.peakda.server.domain.collection.entity.CollectionFlower
+import com.peakda.server.domain.spot.entity.AffiliateLinkPlatform
 import com.peakda.server.domain.spot.entity.BloomStage
 import com.peakda.server.domain.spot.entity.ContentLinkPlatform
+import com.peakda.server.domain.spot.entity.ContentLinkType
+import com.peakda.server.domain.spot.entity.FlowerKey
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
 import io.swagger.v3.oas.annotations.media.Schema
@@ -31,6 +35,9 @@ data class FeedRecordResponse(
     @field:Schema(description = "관련 콘텐츠 링크 (없으면 null)")
     val contentLink: ContentLink? = null,
 
+    @field:Schema(description = "제휴 상품 링크 (없으면 null)")
+    val affiliateLink: AffiliateLink? = null,
+
     @field:Schema(description = "기록된 식물 목록")
     val plants: List<PlantSummary>,
 
@@ -52,7 +59,7 @@ data class FeedRecordResponse(
     @field:Schema(description = "리액션 요약")
     val reactions: ReactionOverviewResponse,
 ) {
-    @Schema(description = "스팟 요약")
+    @Schema(name = "FeedSpotSummary", description = "스팟 요약")
     data class SpotSummary(
         @field:Schema(description = "기록 또는 항목 ID", example = "1024")
         val id: Long,
@@ -66,7 +73,7 @@ data class FeedRecordResponse(
         val attractionId: Long?,
     )
 
-    @Schema(description = "작성자 요약")
+    @Schema(name = "FeedUserSummary", description = "작성자 요약")
     data class UserSummary(
         @field:Schema(description = "기록 또는 항목 ID", example = "1024")
         val id: Long,
@@ -78,23 +85,44 @@ data class FeedRecordResponse(
         val following: Boolean = false,
     )
 
-    @Schema(description = "식물 요약")
+    @Schema(name = "FeedPlantSummary", description = "식물 요약")
     data class PlantSummary(
         @field:Schema(description = "기록 또는 항목 ID", example = "1024")
         val id: Long,
         @field:Schema(description = "이름", example = "벚나무")
         val name: String,
+        @field:Schema(description = "도감 꽃 키(19종). 도감에 연결되지 않은 식물은 null", example = "CHERRY", nullable = true)
+        val collectionFlower: CollectionFlower? = null,
+        @field:Schema(
+            description = "꽃 태그 색 키. 관리자가 따로 지정하지 않으면 collectionFlower와 같은 값이고, " +
+                "도감에 없는 꽃(겹벚꽃 등)은 자체 키다. 연결되지 않은 식물은 null",
+            example = "DOUBLE_CHERRY",
+            nullable = true,
+        )
+        val flowerKey: FlowerKey? = null,
     )
 
-    @Schema(description = "관련 콘텐츠 링크 — 미리보기(제목·썸네일)는 클라이언트가 url 로 조회한다")
+    @Schema(name = "FeedContentLink", description = "관련 콘텐츠 링크 — 미리보기(제목·썸네일)는 클라이언트가 url 로 조회한다")
     data class ContentLink(
         @field:Schema(description = "링크 URL (스킴 보정된 값)", example = "https://www.instagram.com/p/C5y7abcDEF/")
         val url: String,
         @field:Schema(description = "hostname 으로 분류한 플랫폼. UNSUPPORTED 면 URL 만 노출한다", example = "INSTAGRAM")
         val platform: ContentLinkPlatform,
+        @field:Schema(description = "광고·협찬 표시 — GENERAL(표시 없음)·AD(광고 포함)·SPONSORED(협찬 포함)", example = "GENERAL")
+        val type: ContentLinkType? = null,
     )
 
-    @Schema(description = "사진 항목")
+    @Schema(name = "FeedAffiliateLink", description = "제휴 상품 링크 — 있으면 기록 시트에 '광고 포함'과 제휴 상품 행을 표시한다")
+    data class AffiliateLink(
+        @field:Schema(description = "제휴 상품 링크 URL (스킴 보정된 값)", example = "https://link.coupang.com/a/bXyZ12")
+        val url: String,
+        @field:Schema(description = "hostname 으로 분류한 판매처. UNSUPPORTED 면 URL 만 노출한다", example = "COUPANG")
+        val platform: AffiliateLinkPlatform,
+        @field:Schema(description = "제휴 상품명", example = "캠핑 접이식 의자")
+        val productName: String,
+    )
+
+    @Schema(name = "FeedPhotoEntry", description = "사진 항목")
     data class PhotoEntry(
         @field:Schema(description = "사진 오브젝트 키", example = "spot-records/42/main.jpg")
         val objectKey: String,
@@ -113,5 +141,9 @@ data class FeedRecordResponse(
                 "\"main\":\"https://cdn.peakda.com/spot-records/42/2026/09/9b1deb4d/main.jpg\"}",
         )
         val variants: Map<String, String> = emptyMap(),
+        @field:Schema(description = "main(url) 이미지 가로(px). 크기를 아직 채우지 않은 사진은 null", example = "1200", nullable = true)
+        val width: Int? = null,
+        @field:Schema(description = "main(url) 이미지 세로(px). 크기를 아직 채우지 않은 사진은 null", example = "1600", nullable = true)
+        val height: Int? = null,
     )
 }

@@ -1,6 +1,7 @@
 package com.peakda.server.domain.spot.presentation.request
 
 import com.peakda.server.domain.spot.entity.BloomStage
+import com.peakda.server.domain.spot.entity.ContentLinkType
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Size
 import java.time.LocalDate
@@ -26,6 +27,23 @@ data class UpdateSpotRecordRequest(
         example = "https://youtu.be/dQw4w9WgXcQ",
     )
     val contentLinkUrl: String? = null,
+
+    @field:Schema(
+        description = "일반 링크의 광고·협찬 표시 교체 (null 이면 변경하지 않음). 링크를 지우면 함께 지워진다. " +
+            "링크가 없는 상태에서 보내면 400.",
+        example = "AD",
+    )
+    val contentLinkType: ContentLinkType? = null,
+
+    @field:Size(max = 2048)
+    @field:Schema(
+        description = "제휴 상품 링크 교체 (null 이면 변경하지 않음, 빈 문자열을 보내면 상품명과 함께 삭제). 판매처는 서버가 다시 분류한다.",
+        example = "https://smartstore.naver.com/peakda/products/123",
+    )
+    val affiliateLinkUrl: String? = null,
+
+    @field:Schema(description = "제휴 상품명 교체 (null 이면 변경하지 않음, 최대 100자). 제휴 링크가 없으면 400.", example = "캠핑 접이식 의자")
+    val affiliateProductName: String? = null,
 
     @field:Size(max = 10)
     @field:Schema(description = "식물 id 리스트 교체 (null 이면 변경하지 않음)")

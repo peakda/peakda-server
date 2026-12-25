@@ -27,6 +27,19 @@ interface SpotRecordPhotoRepository : JpaRepository<SpotRecordPhoto, Long> {
 
     fun countByVariantNamesIsNull(): Long
 
+    fun findByWidthIsNullOrderByIdAsc(pageable: Pageable): List<SpotRecordPhoto>
+
+    fun countByWidthIsNull(): Long
+
+    @Modifying
+    @Query("update SpotRecordPhoto p set p.width = :width, p.height = :height, p.updatedAt = :now where p.objectKey = :key and p.width is null")
+    fun updateSizeByObjectKey(
+        @Param("key") key: String,
+        @Param("width") width: Int,
+        @Param("height") height: Int,
+        @Param("now") now: Instant,
+    ): Int
+
     /**
      * 여러 스팟의 최근 게시 기록 사진을 스팟당 [limit] 장까지 한 번에 조회한다.
      * 기록의 최신 기준은 방문일(없으면 작성일)이며, 같은 기록 안에서는 정렬 순서를 따른다.

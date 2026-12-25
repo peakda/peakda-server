@@ -8,6 +8,8 @@ import com.peakda.server.domain.feed.presentation.response.toLegacyFeedRecordRes
 import com.peakda.server.domain.feed.presentation.response.toLegacyFeedRecordSummaryResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toFeedRecordResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toFeedRecordSummaryResponse
+import com.peakda.server.domain.feed.presentation.v2.response.FeedRecordResponse
+import com.peakda.server.domain.spot.application.AffiliateLinkView
 import com.peakda.server.domain.spot.application.ContentLinkView
 import com.peakda.server.domain.spot.application.LegacyReactionOverview
 import com.peakda.server.domain.spot.application.PhotoView
@@ -15,9 +17,13 @@ import com.peakda.server.domain.spot.application.PlantView
 import com.peakda.server.domain.spot.application.SpotRecordView
 import com.peakda.server.domain.spot.application.SpotView
 import com.peakda.server.domain.spot.application.UserView
+import com.peakda.server.domain.spot.entity.AffiliateLinkPlatform
 import com.peakda.server.domain.spot.entity.ContentLinkPlatform
+import com.peakda.server.domain.spot.entity.ContentLinkType
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
+import com.peakda.server.domain.collection.entity.CollectionFlower
+import com.peakda.server.domain.spot.entity.FlowerKey
 import com.peakda.server.domain.feed.application.EmojiCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -114,5 +120,57 @@ class FeedResponseMapperTest {
         assertThat(response.counts).hasSize(1)
         assertThat(response.counts.single().reactionType.name).isEqualTo("HEART")
         assertThat(response.myReactions).containsExactly(com.peakda.server.domain.spot.entity.ReactionType.HEART)
+    }
+
+    @Test
+    fun `v2 응답은 식물의 꽃 키와 사진 크기를 목록과 상세에 같이 준다`() {
+        val overview = ReactionOverview(emptyList(), false)
+        val tagged = view.copy(
+            plants = listOf(
+                PlantView(31L, "벚나무", CollectionFlower.CHERRY, FlowerKey.CHERRY),
+                PlantView(32L, "겹벚꽃", null, FlowerKey.DOUBLE_CHERRY),
+                PlantView(33L, "이름 모를 꽃"),
+            ),
+            photos = listOf(
+                PhotoView("record/main.jpg", "https://cdn.example/main.jpg", 0, mapOf("main" to "https://cdn.example/main.jpg"), 1200, 1600),
+                PhotoView("record/legacy.jpg", "https://cdn.example/legacy.jpg", 1, emptyMap()),
+            ),
+        )
+
+        val detail = tagged.toFeedRecordResponse(overview)
+        val summary = tagged.toFeedRecordSummaryResponse(overview)
+
+        listOf(detail.plants, summary.plants).forEach { plants ->
+            assertThat(plants.map { Triple(it.name, it.collectionFlower, it.flowerKey) }).containsExactly(
+                Triple("벚나무", CollectionFlower.CHERRY, FlowerKey.CHERRY),
+                Triple("겹벚꽃", null, FlowerKey.DOUBLE_CHERRY),
+                Triple("이름 모를 꽃", null, null),
+            )
+        }
+        listOf(detail.photos, summary.photos).forEach { photos ->
+            assertThat(photos.map { it.width to it.height }).containsExactly(1200 to 1600, null to null)
+        }
+        assertThat(summary.coverPhoto?.width).isEqualTo(1200)
+        assertThat(summary.coverPhoto?.height).isEqualTo(1600)
+    }
+
+    @Test
+    fun `v2 응답은 일반 링크의 광고·협찬 표시와 제휴 상품 링크를 목록과 상세에 같이 준다`() {
+        val overview = ReactionOverview(emptyList(), false)
+        val linked = view.copy(
+            contentLink = ContentLinkView("https://youtu.be/x", ContentLinkPlatform.YOUTUBE, ContentLinkType.SPONSORED),
+            affiliateLink = AffiliateLinkView("https://coupa.ng/abc", AffiliateLinkPlatform.COUPANG, "캠핑 의자"),
+        )
+
+        val detail = linked.toFeedRecordResponse(overview)
+        val summary = linked.toFeedRecordSummaryResponse(overview)
+
+        val expectedLink = FeedRecordResponse.ContentLink("https://youtu.be/x", ContentLinkPlatform.YOUTUBE, ContentLinkType.SPONSORED)
+        val expectedAffiliate = FeedRecordResponse.AffiliateLink("https://coupa.ng/abc", AffiliateLinkPlatform.COUPANG, "캠핑 의자")
+        assertThat(detail.contentLink).isEqualTo(expectedLink)
+        assertThat(summary.contentLink).isEqualTo(expectedLink)
+        assertThat(detail.affiliateLink).isEqualTo(expectedAffiliate)
+        assertThat(summary.affiliateLink).isEqualTo(expectedAffiliate)
+        assertThat(view.toFeedRecordSummaryResponse(overview).affiliateLink).isNull()
     }
 }

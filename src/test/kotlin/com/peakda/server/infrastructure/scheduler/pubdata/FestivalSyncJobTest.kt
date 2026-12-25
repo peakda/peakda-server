@@ -1,5 +1,6 @@
 package com.peakda.server.infrastructure.scheduler.pubdata
 
+import com.peakda.server.domain.festival.application.FestivalSeriesAssigner
 import com.peakda.server.domain.festival.application.FestivalSyncService
 import com.peakda.server.domain.festival.repository.FestivalRepository
 import com.peakda.server.infrastructure.external.pubdata.festival.FestivalClient
@@ -54,7 +55,7 @@ class FestivalSyncJobTest {
     )
 
     private class RecordingFestivalSync :
-        FestivalSyncService(Mockito.mock(FestivalRepository::class.java)) {
+        FestivalSyncService(Mockito.mock(FestivalRepository::class.java), Mockito.mock(FestivalSeriesAssigner::class.java)) {
         val pages = mutableListOf<List<FestivalItem>>()
         override fun upsertPage(items: List<FestivalItem>): Int {
             pages += items.toList(); return items.size

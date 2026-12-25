@@ -5,7 +5,7 @@ package com.peakda.server.domain.notification.entity
  */
 enum class NotificationSegment(val types: List<NotificationType>?) {
     ALL(null),
-    TIMING(listOf(NotificationType.TIMING)),
+    TIMING(listOf(NotificationType.TIMING, NotificationType.FLOWER)),
     ACTIVITY(listOf(NotificationType.FOLLOW, NotificationType.REACTION)),
     NOTICE(listOf(NotificationType.NOTICE)),
 }

@@ -31,17 +31,21 @@ class SpotRecordPhotoUploader(
     private fun uploadSingle(userId: Long, file: MultipartFile, yearMonth: YearMonth): UploadedPhoto {
         val resized = imageResizer.resize(file.bytes, SpotRecordPhotoPolicy.VARIANTS)
         val prefix = SpotRecordPhotoPolicy.prefixOf(userId, UUID.randomUUID().toString(), yearMonth)
-        var mainKey: String? = null
         resized.forEach { result ->
-            val key = SpotRecordPhotoPolicy.keyOf(prefix, result.variant)
-            objectStorage.upload(key, result.bytes, result.variant.format.mimeType)
-            if (result.variant.name == SpotRecordPhotoPolicy.MAIN_VARIANT) {
-                mainKey = key
-            }
+            objectStorage.upload(SpotRecordPhotoPolicy.keyOf(prefix, result.variant), result.bytes, result.variant.format.mimeType)
         }
-        val key = mainKey ?: throw ImageException(ErrorCode.IMAGE_PROCESSING_FAILED)
+        val main = resized.firstOrNull { it.variant.name == SpotRecordPhotoPolicy.MAIN_VARIANT }
+            ?: throw ImageException(ErrorCode.IMAGE_PROCESSING_FAILED)
+        val key = SpotRecordPhotoPolicy.keyOf(prefix, main.variant)
         uploads.save(
-            SpotRecordPhotoUpload(key, userId, SpotRecordPhotoPolicy.CURRENT_VARIANT_NAMES, "SERVER_UPLOAD"),
+            SpotRecordPhotoUpload(
+                objectKey = key,
+                ownerId = userId,
+                variantNames = SpotRecordPhotoPolicy.CURRENT_VARIANT_NAMES,
+                evidence = "SERVER_UPLOAD",
+                width = main.imageSize.width,
+                height = main.imageSize.height,
+            ),
         )
         return UploadedPhoto(
             objectKey = key,

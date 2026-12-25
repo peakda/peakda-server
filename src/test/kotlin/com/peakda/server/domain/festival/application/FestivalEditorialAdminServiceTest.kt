@@ -10,6 +10,7 @@ import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.entity.FestivalSource
 import com.peakda.server.domain.festival.exception.FestivalEditorialNotFoundException
 import com.peakda.server.domain.festival.exception.FestivalEditorialNotPublishedException
+import com.peakda.server.domain.festival.exception.FestivalManagedAsLandmarkException
 import com.peakda.server.domain.festival.exception.FestivalNotFoundException
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
 import com.peakda.server.domain.festival.repository.FestivalHighlightRepository
@@ -21,6 +22,7 @@ import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
@@ -28,6 +30,7 @@ import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.test.util.ReflectionTestUtils
 import java.time.Instant
+import java.util.Optional
 import java.time.LocalDate
 
 class FestivalEditorialAdminServiceTest {
@@ -117,7 +120,7 @@ class FestivalEditorialAdminServiceTest {
     @Test
     fun `같은 축제로 두 번 저장하면 새 행 없이 갱신하고 볼거리를 전량 교체한다`() {
         val persisted = editorial(EDITORIAL_ID, FestivalEditorialStatus.DRAFT, hook = "첫 훅")
-        `when`(festivalRepository.existsById(FESTIVAL_ID)).thenReturn(true)
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival(FESTIVAL_ID, "태백 해바라기축제")))
         `when`(festivalEditorialRepository.findByFestivalId(FESTIVAL_ID)).thenReturn(null, persisted)
         `when`(festivalEditorialRepository.save(anyEditorial())).thenReturn(persisted)
 
@@ -137,7 +140,7 @@ class FestivalEditorialAdminServiceTest {
         val previous = Instant.parse("2026-01-01T00:00:00Z")
         val persisted = editorial(EDITORIAL_ID, FestivalEditorialStatus.DRAFT)
         ReflectionTestUtils.setField(persisted, "updatedAt", previous)
-        `when`(festivalRepository.existsById(FESTIVAL_ID)).thenReturn(true)
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival(FESTIVAL_ID, "태백 해바라기축제")))
         `when`(festivalEditorialRepository.findByFestivalId(FESTIVAL_ID)).thenReturn(persisted)
 
         service.upsert(ADMIN_ID, FESTIVAL_ID, command(hook = "훅"))
@@ -148,7 +151,7 @@ class FestivalEditorialAdminServiceTest {
     @Test
     fun `볼거리 순서는 요청 배열 기준으로 1부터 서버가 부여한다`() {
         val persisted = editorial(EDITORIAL_ID, FestivalEditorialStatus.DRAFT)
-        `when`(festivalRepository.existsById(FESTIVAL_ID)).thenReturn(true)
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival(FESTIVAL_ID, "태백 해바라기축제")))
         `when`(festivalEditorialRepository.findByFestivalId(FESTIVAL_ID)).thenReturn(persisted)
         val highlights = listOf(
             highlightCommand("셋째"),
@@ -206,7 +209,7 @@ class FestivalEditorialAdminServiceTest {
 
     @Test
     fun `없는 축제에 에디토리얼을 저장하면 찾을 수 없음 예외다`() {
-        `when`(festivalRepository.existsById(FESTIVAL_ID)).thenReturn(false)
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.empty())
 
         assertThatThrownBy { service.upsert(ADMIN_ID, FESTIVAL_ID, command()) }
             .isInstanceOf(FestivalNotFoundException::class.java)
@@ -278,8 +281,20 @@ class FestivalEditorialAdminServiceTest {
             .isInstanceOf(FestivalEditorialNotPublishedException::class.java)
     }
 
+    @Test
+    fun `트리·일출 명소의 에디토리얼은 축제 관리에서 저장·삭제할 수 없다`() {
+        val tree = festival(FESTIVAL_ID, "크리스마스 트리", source = FestivalSource.MANUAL, kind = FestivalKind.TREE)
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(tree))
+
+        assertThatThrownBy { service.upsert(ADMIN_ID, FESTIVAL_ID, command()) }
+            .isInstanceOf(FestivalManagedAsLandmarkException::class.java)
+        assertThatThrownBy { service.delete(ADMIN_ID, FESTIVAL_ID) }
+            .isInstanceOf(FestivalManagedAsLandmarkException::class.java)
+        verify(festivalEditorialRepository, never()).save(any())
+    }
+
     private fun stubExisting(editorial: FestivalEditorial) {
-        `when`(festivalRepository.existsById(FESTIVAL_ID)).thenReturn(true)
+        `when`(festivalRepository.findById(FESTIVAL_ID)).thenReturn(Optional.of(festival(FESTIVAL_ID, "태백 해바라기축제")))
         `when`(festivalEditorialRepository.findByFestivalId(FESTIVAL_ID)).thenReturn(editorial)
     }
 

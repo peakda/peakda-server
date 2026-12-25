@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class FestivalSyncService(
     private val repository: FestivalRepository,
+    private val seriesAssigner: FestivalSeriesAssigner,
 ) {
     /**
      * 페이지의 유효 항목을 upsert 하고 처리한 항목 수를 돌려준다.
@@ -17,7 +18,9 @@ class FestivalSyncService(
     fun upsertPage(items: List<FestivalItem>): Int {
         val validItems = items
             .filter { it.fstvlNm.isNotBlank() && it.opar.isNotBlank() && it.fstvlStartDate.isNotBlank() }
-        validItems.forEach { repository.upsert(it.toUpsertCommand()) }
+        val seriesKeys = validItems.associateWith { FestivalSeriesKey.of(it.fstvlNm, it.rdnmadr, it.lnmadr) }
+        val seriesIds = seriesAssigner.idsFor(seriesKeys.values.filterNotNull().toSet())
+        validItems.forEach { item -> repository.upsert(item.toUpsertCommand(seriesKeys[item]?.let(seriesIds::get))) }
         return validItems.size
     }
 }

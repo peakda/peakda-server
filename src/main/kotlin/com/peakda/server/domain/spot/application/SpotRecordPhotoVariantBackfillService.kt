@@ -14,7 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate
  * variant 세트가 늘어나기 전에 올라온 기록 사진에 빠진 이미지를 채워 넣는 일회성 작업.
  *
  * 원본(main)만 내려받아 나머지 variant 를 다시 만든다. 한 번에 다 돌리지 않고 배치로 끊어
- * 관리자가 반복 호출하는 방식이며, [SpotRecordPhotoVariantBackfillResult.remaining] 이 0 이 되면 끝이다.
+ * 관리자가 반복 호출하는 방식이며, [SpotRecordPhotoBackfillResult.remaining] 이 0 이 되면 끝이다.
  */
 @Service
 class SpotRecordPhotoVariantBackfillService(
@@ -29,7 +29,7 @@ class SpotRecordPhotoVariantBackfillService(
         propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
     }
 
-    fun backfill(batchSize: Int): SpotRecordPhotoVariantBackfillResult {
+    fun backfill(batchSize: Int): SpotRecordPhotoBackfillResult {
         val targets = spotRecordPhotoRepository
             .findByVariantNamesIsNullOrderByIdAsc(PageRequest.of(0, batchSize.coerceIn(MIN_BATCH_SIZE, MAX_BATCH_SIZE)))
 
@@ -38,7 +38,7 @@ class SpotRecordPhotoVariantBackfillService(
             if (regenerate(key)) updated += selected.size
         }
 
-        return SpotRecordPhotoVariantBackfillResult(
+        return SpotRecordPhotoBackfillResult(
             scanned = targets.size,
             updated = updated,
             failed = targets.size - updated,

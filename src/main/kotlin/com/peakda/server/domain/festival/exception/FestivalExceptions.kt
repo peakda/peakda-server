@@ -16,3 +16,5 @@ class FestivalInvalidCoordinatesException : BusinessException(ErrorCode.FESTIVAL
 class FestivalEditorialNotFoundException : BusinessException(ErrorCode.FESTIVAL_EDITORIAL_NOT_FOUND)
 
 class FestivalEditorialNotPublishedException : BusinessException(ErrorCode.FESTIVAL_EDITORIAL_NOT_PUBLISHED)
+
+class FestivalManagedAsLandmarkException : BusinessException(ErrorCode.FESTIVAL_MANAGED_AS_LANDMARK)

@@ -13,7 +13,10 @@ data class ExploreProperties(
     /** "지금 열리는 축제" 카드 수. */
     val festivalSize: Int = 10,
 
-    /** 진행 중 축제 후보 조회 상한. 꽃축제만 남기므로 여유를 둔다. */
+    /** 시작 전 축제를 며칠 앞까지 넣을지. */
+    val festivalLookaheadDays: Long = 14,
+
+    /** 축제 후보 조회 상한. 고정한 축제와 카테고리 필터를 거른 뒤 자르므로 여유를 둔다. */
     val festivalCandidateSize: Int = 200,
 
     /** 탐색 화면에 노출할 큐레이션 카드 수. */

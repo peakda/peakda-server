@@ -51,6 +51,11 @@ class Plant(
     @Column(name = "collection_flower", columnDefinition = "TEXT")
     var collectionFlower: CollectionFlower? = null,
 
+    // 비어 있으면 도감 항목으로 색을 정한다. 겹벚꽃처럼 도감 항목과 색이 다른 꽃만 채운다.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "flower_key", columnDefinition = "TEXT")
+    var flowerKey: FlowerKey? = null,
+
     @ElementCollection(targetClass = Season::class, fetch = FetchType.LAZY)
     @CollectionTable(
         name = "plant_seasons",
@@ -66,4 +71,7 @@ class Plant(
     @Column(name = "id")
     var id: Long? = null
         protected set
+
+    val resolvedFlowerKey: FlowerKey?
+        get() = flowerKey ?: collectionFlower?.let(FlowerKey::of)
 }

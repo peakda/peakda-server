@@ -6,6 +6,7 @@ import com.peakda.server.common.response.ApiResponse
 import com.peakda.server.common.security.principal.PrincipalDetails
 import com.peakda.server.domain.collection.entity.CollectionFlower
 import com.peakda.server.domain.feed.application.FeedReactionService
+import com.peakda.server.domain.feed.application.FeedReactionUserService
 import com.peakda.server.domain.feed.application.FeedService
 import com.peakda.server.domain.feed.entity.FeedFilter
 import com.peakda.server.domain.feed.presentation.v2.response.FeedRecordResponse
@@ -13,6 +14,7 @@ import com.peakda.server.domain.feed.presentation.v2.response.FeedRecordSummaryR
 import com.peakda.server.domain.feed.presentation.v2.response.FeedSeasonResponse
 import com.peakda.server.domain.feed.presentation.v2.response.ReactionPageResponse
 import com.peakda.server.domain.feed.presentation.v2.response.ReactionStateResponse
+import com.peakda.server.domain.feed.presentation.v2.response.ReactionUserResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toFeedRecordResponse
 import com.peakda.server.domain.feed.presentation.v2.response.toFeedRecordSummaryResponse
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController
 class FeedV2Controller(
     private val feedService: FeedService,
     private val feedReactionService: FeedReactionService,
+    private val feedReactionUserService: FeedReactionUserService,
     private val flowerAlertSubscriptionService: FlowerAlertSubscriptionService,
 ) : FeedV2ControllerDocs {
     override fun list(
@@ -76,5 +79,19 @@ class FeedV2Controller(
     override fun reactions(principal: PrincipalDetails?, id: Long, afterKey: String?, size: Int, mineOnly: Boolean): ResponseEntity<ApiResponse<ReactionPageResponse>> {
         val page = feedReactionService.list(id, principal?.getUser()?.id, afterKey, size, mineOnly)
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, page.toResponse()))
+    }
+
+    override fun reactionUsers(
+        principal: PrincipalDetails?,
+        id: Long,
+        pageRequest: PageRequest,
+    ): ResponseEntity<ApiResponse<PageResponse<ReactionUserResponse>>> {
+        val page = feedReactionUserService.list(id, principal?.getUser()?.id, pageRequest)
+        val response = PageResponse(
+            content = page.content.map(ReactionUserResponse::from),
+            page = page.page, size = page.size, totalElements = page.totalElements,
+            totalPages = page.totalPages, hasNext = page.hasNext,
+        )
+        return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 }
