@@ -28,6 +28,7 @@ data class LandmarkAdminDetailView(
     val latitude: Double?,
     val longitude: Double?,
     val tourApiContentId: String?,
+    val spotId: Long?,
     val preDawnEntry: LandmarkPreDawnEntry?,
     val placeType: LandmarkPlaceType?,
     val storeType: LandmarkStoreType?,

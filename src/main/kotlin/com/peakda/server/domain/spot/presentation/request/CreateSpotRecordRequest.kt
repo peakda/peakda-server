@@ -20,7 +20,7 @@ data class CreateSpotRecordRequest(
     @field:Schema(description = "방문 일자 (PUBLISHED 시 필수)", example = "2026-05-22")
     val visitedDate: LocalDate? = null,
 
-    @field:Schema(description = "개화/단풍 상태 (PUBLISHED 시 필수)", example = "PEAK")
+    @field:Schema(description = "개화/단풍 상태 (PUBLISHED 시 필수. 트리·눈·일출 명소는 선택)", example = "PEAK")
     val bloomStage: BloomStage? = null,
 
     @field:Size(max = 1000)
@@ -56,7 +56,7 @@ data class CreateSpotRecordRequest(
     val affiliateProductName: String? = null,
 
     @field:Size(max = 10)
-    @field:Schema(description = "선택한 식물 id 리스트. PUBLISHED 시 1개 이상, ACTIVE 상태만 허용.")
+    @field:Schema(description = "선택한 식물 id 리스트. PUBLISHED 시 1개 이상(트리·눈·일출 명소는 선택), ACTIVE 상태만 허용.")
     val plantIds: List<Long> = emptyList(),
 
     @field:Size(max = 5)

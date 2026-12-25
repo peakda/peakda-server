@@ -14,6 +14,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 data class LandmarkDetailView(
+    val spotId: Long?,
     val regionLabel: String?,
     val preDawnEntry: LandmarkPreDawnEntry?,
     val placeType: LandmarkPlaceType?,

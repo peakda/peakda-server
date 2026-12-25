@@ -25,19 +25,10 @@ class NotificationService(
     private val profileImageUrlResolver: ProfileImageUrlResolver,
 ) {
 
-    fun create(command: CreateNotificationCommand): Notification {
-        val notification = Notification(
-            recipientId = command.recipientId,
-            actorUserId = command.actorUserId,
-            type = command.type,
-            title = command.title,
-            body = command.body,
-            linkType = command.linkType,
-            linkUrl = command.linkUrl,
-            targetId = command.targetId,
-        )
-        return notificationRepository.save(notification)
-    }
+    fun create(command: CreateNotificationCommand): Notification = notificationRepository.save(toNotification(command))
+
+    fun createAll(commands: List<CreateNotificationCommand>): List<Notification> =
+        notificationRepository.saveAll(commands.map(::toNotification))
 
     @Transactional(readOnly = true)
     fun list(recipientId: Long, segment: NotificationSegment, pageRequest: PageRequest): PageResponse<NotificationResponse> {
@@ -76,4 +67,15 @@ class NotificationService(
     fun deleteAllByUser(recipientId: Long) {
         notificationRepository.deleteByRecipientId(recipientId)
     }
+
+    private fun toNotification(command: CreateNotificationCommand) = Notification(
+        recipientId = command.recipientId,
+        actorUserId = command.actorUserId,
+        type = command.type,
+        title = command.title,
+        body = command.body,
+        linkType = command.linkType,
+        linkUrl = command.linkUrl,
+        targetId = command.targetId,
+    )
 }

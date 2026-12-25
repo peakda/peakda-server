@@ -87,6 +87,9 @@ class FestivalLandmark(
 
     @Column(name = "last_verified_on")
     var lastVerifiedOn: LocalDate? = null,
+
+    @Column(name = "spot_id")
+    var spotId: Long? = null,
 ) : BaseTimeEntity() {
 
     @Id

@@ -121,6 +121,7 @@ class LandmarkAdminService(
             latitude = festival.latitude,
             longitude = festival.longitude,
             tourApiContentId = landmark?.tourApiContentId,
+            spotId = landmark?.spotId,
             preDawnEntry = landmark?.preDawnEntry,
             placeType = landmark?.placeType,
             storeType = landmark?.storeType,

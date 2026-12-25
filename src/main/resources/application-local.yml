@@ -54,6 +54,9 @@ external:
       notice-dispatch: { fixed-delay: 30s, enabled: false }
       launch-alert-dispatch: { fixed-delay: 30s, enabled: false }
       device-token-cleanup: { cron: "0/30 * * * * *", enabled: false }
+    winter:
+      notification-dispatch: { fixed-delay: 30s, enabled: false }
+      coupon-cleanup: { cron: "0/30 * * * * *", enabled: false }
 
 springdoc:
   swagger-ui:

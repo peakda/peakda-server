@@ -34,9 +34,11 @@ class SpotRecordService(
     private val spotRecordPlantRepository: SpotRecordPlantRepository,
     private val plantRepository: PlantRepository,
     private val spotService: SpotService,
+    private val winterSpotService: WinterSpotService,
     private val photoAccess: SpotRecordPhotoAccessService,
     private val responseAssembler: SpotRecordResponseAssembler,
     private val eventPublisher: ApplicationEventPublisher,
+    private val missionTracker: SpotMissionTracker,
 ) {
 
     fun create(command: CreateSpotRecordCommand): SpotRecordResponse {
@@ -50,6 +52,7 @@ class SpotRecordService(
                 hasBloomStage = command.bloomStage != null,
                 plantIds = command.plantIds,
                 photoKeys = command.photoKeys,
+                findSpotId = { spotService.findExisting(command.spot)?.id },
             )
         }
 
@@ -84,8 +87,8 @@ class SpotRecordService(
         val recordId = requireNotNull(record.id)
         replacePlants(recordId, command.plantIds)
         replacePhotos(recordId, command.userId, command.photoKeys)
-        if (record.status == SpotRecordStatus.PUBLISHED) publishEvent(record, command.plantIds)
-        return responseAssembler.assemble(record, command.userId)
+        val completedMissions = if (record.status == SpotRecordStatus.PUBLISHED) onPublished(record, command.plantIds) else emptyList()
+        return responseAssembler.assemble(record, command.userId).copy(completedMissions = completedMissions)
     }
 
     fun update(command: UpdateSpotRecordCommand): SpotRecordResponse {
@@ -119,11 +122,12 @@ class SpotRecordService(
             hasBloomStage = record.bloomStage != null,
             plantIds = plantIds,
             photoKeys = photoKeys,
+            findSpotId = { record.spotId },
         )
         record.status = SpotRecordStatus.PUBLISHED
         record.publishedAt = Instant.now()
-        publishEvent(record, plantIds)
-        return responseAssembler.assemble(record, userId)
+        val completedMissions = onPublished(record, plantIds)
+        return responseAssembler.assemble(record, userId).copy(completedMissions = completedMissions)
     }
 
     fun delete(recordId: Long, userId: Long) {
@@ -177,10 +181,11 @@ class SpotRecordService(
         return page.map { record -> summariesById.getValue(requireNotNull(record.id)) }.toPageResponse()
     }
 
-    private fun publishEvent(record: SpotRecord, plantIds: List<Long>) {
+    private fun onPublished(record: SpotRecord, plantIds: List<Long>): List<String> {
         eventPublisher.publishEvent(
             SpotRecordPublishedEvent(requireNotNull(record.id), record.userId, requireNotNull(record.visitedDate), plantIds),
         )
+        return missionTracker.onRecordPublished(record.userId, record.spotId)
     }
 
     private fun loadOwned(recordId: Long, userId: Long): SpotRecord {
@@ -217,10 +222,12 @@ class SpotRecordService(
         hasBloomStage: Boolean,
         plantIds: List<Long>,
         photoKeys: List<String>,
+        findSpotId: () -> Long?,
     ) {
-        if (!hasVisitedDate || !hasBloomStage || plantIds.isEmpty() || photoKeys.isEmpty() || photoKeys.size > 5) {
-            throw SpotRecordInvalidStatusException()
-        }
+        if (!hasVisitedDate || photoKeys.isEmpty() || photoKeys.size > 5) throw SpotRecordInvalidStatusException()
+        if (hasBloomStage && plantIds.isNotEmpty()) return
+        val spotId = findSpotId()
+        if (spotId == null || winterSpotService.isBloomInputRequired(spotId)) throw SpotRecordInvalidStatusException()
     }
 
     private fun replacePlants(recordId: Long, plantIds: List<Long>) {

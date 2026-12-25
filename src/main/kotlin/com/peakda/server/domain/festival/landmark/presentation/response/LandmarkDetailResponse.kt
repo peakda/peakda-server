@@ -20,6 +20,9 @@ import java.time.LocalTime
         "editorial.operatingHours·admissionFee·directionsTransit, 즐기는 법·주요 볼거리는 editorial.highlights 를 쓴다",
 )
 data class LandmarkDetailResponse(
+    @field:Schema(description = "찜과 기록에 쓰는 스팟 id. 연결된 공개 스팟이 없으면 null", example = "1024")
+    val spotId: Long?,
+
     @field:Schema(description = "지역 표시. 없으면 null", example = "제주 서귀포시")
     val regionLabel: String?,
 
@@ -136,6 +139,7 @@ data class LandmarkDetailResponse(
 
     companion object {
         fun from(view: LandmarkDetailView): LandmarkDetailResponse = LandmarkDetailResponse(
+            spotId = view.spotId,
             regionLabel = view.regionLabel,
             preDawnEntry = view.preDawnEntry,
             placeType = view.placeType,

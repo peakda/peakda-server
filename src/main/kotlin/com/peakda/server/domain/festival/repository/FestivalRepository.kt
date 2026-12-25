@@ -4,9 +4,11 @@ import com.peakda.server.common.persistence.LastModifiedRow
 import com.peakda.server.domain.festival.entity.Festival
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.seasonal.entity.BloomCategory
+import jakarta.persistence.LockModeType
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -107,6 +109,11 @@ private const val IS_EXPLORE_ENDED = """
 """
 
 interface FestivalRepository : JpaRepository<Festival, Long>, FestivalSearch {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT f FROM Festival f WHERE f.id = :id")
+    fun findByIdForUpdate(@Param("id") id: Long): Festival?
+
     fun findByNameAndVenueAndStartDate(name: String, venue: String, startDate: String): Festival?
 
     fun findByKindInAndLatitudeBetweenAndLongitudeBetween(

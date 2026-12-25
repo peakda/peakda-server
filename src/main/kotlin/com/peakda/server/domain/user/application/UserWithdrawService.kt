@@ -14,6 +14,7 @@ import com.peakda.server.domain.spot.application.SpotFavoriteService
 import com.peakda.server.domain.spot.application.SpotRecordService
 import com.peakda.server.domain.user.exception.UserNotFoundException
 import com.peakda.server.domain.user.repository.UserRepository
+import com.peakda.server.domain.winter.application.WinterUserDataService
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.security.core.context.SecurityContextHolder
@@ -33,6 +34,7 @@ class UserWithdrawService(
     private val bloomTimingAlertService: BloomTimingAlertService,
     private val flowerAlertSubscriptionService: FlowerAlertSubscriptionService,
     private val deviceTokenService: DeviceTokenService,
+    private val winterUserDataService: WinterUserDataService,
     private val authSessionService: AuthSessionService,
     private val cookieProperties: CookieProperties,
     private val eventPublisher: ApplicationEventPublisher,
@@ -56,6 +58,7 @@ class UserWithdrawService(
         bloomTimingAlertService.deleteAllByUser(userId)
         flowerAlertSubscriptionService.deleteAllByUser(userId)
         deviceTokenService.deleteAllByUser(userId)
+        winterUserDataService.deleteAllByUser(userId)
 
         // 애플 토큰 폐기는 커밋 뒤에 한다(AppleTokenRevokeListener). withdraw() 가 providerId 를 익명화하므로 먼저 싣는다.
         if (user.provider == OAuth2LoginType.APPLE) {

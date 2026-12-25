@@ -15,4 +15,7 @@ enum class NotificationType {
 
     /** 구독한 꽃의 이번 시즌 첫 기록 */
     FLOWER,
+
+    /** 겨울 이벤트(빙고·커피 쿠폰) 소식 */
+    WINTER,
 }

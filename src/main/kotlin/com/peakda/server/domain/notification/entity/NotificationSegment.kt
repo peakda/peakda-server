@@ -7,5 +7,5 @@ enum class NotificationSegment(val types: List<NotificationType>?) {
     ALL(null),
     TIMING(listOf(NotificationType.TIMING, NotificationType.FLOWER)),
     ACTIVITY(listOf(NotificationType.FOLLOW, NotificationType.REACTION)),
-    NOTICE(listOf(NotificationType.NOTICE)),
+    NOTICE(listOf(NotificationType.NOTICE, NotificationType.WINTER)),
 }

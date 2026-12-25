@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.Instant
 
 interface SpotFavoriteRepository : JpaRepository<SpotFavorite, Long> {
     fun findByUserIdAndSpotId(userId: Long, spotId: Long): SpotFavorite?
@@ -17,6 +18,10 @@ interface SpotFavoriteRepository : JpaRepository<SpotFavorite, Long> {
 
     fun findByUserIdOrderByCreatedAtDesc(userId: Long): List<SpotFavorite>
     fun countByUserId(userId: Long): Long
+
+    @Query("SELECT f.spotId FROM SpotFavorite f WHERE f.userId = :userId AND f.createdAt >= :since")
+    fun findSpotIdsByUserIdCreatedSince(userId: Long, since: Instant): List<Long>
+
     fun deleteByUserIdAndSpotId(userId: Long, spotId: Long)
     fun deleteByUserId(userId: Long)
 

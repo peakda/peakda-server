@@ -67,6 +67,8 @@ NS=$(oci os ns get --query data --raw-output)
 C=<compartment OCID>
 oci os bucket create -c $C --name peakda-prod-media --public-access-type ObjectRead
 oci os bucket create -c $C --name peakda-prod-backup
+# 겨울 쿠폰 응모 캡처. 공개 접근을 켜지 않는다. 서버 .env 의 STORAGE_PRIVATE_BUCKET 이 비어 있으면 응모 API 가 503 을 준다.
+oci os bucket create -c $C --name peakda-prod-private --public-access-type NoPublicAccess
 oci os object-lifecycle-policy put -bn peakda-prod-backup --force --items \
   '[{"name":"expire-30d","action":"DELETE","timeAmount":30,"timeUnit":"DAYS","isEnabled":true}]'
 # S3 호환 키. 사용자당 2개까지라 이름을 남겨 둔다. secret 은 이때 한 번만 보인다.

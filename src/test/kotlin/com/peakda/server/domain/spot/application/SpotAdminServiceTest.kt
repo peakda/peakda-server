@@ -13,8 +13,10 @@ import com.peakda.server.domain.auth.oauth.model.OAuth2LoginType
 import com.peakda.server.domain.search.application.SearchService
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotType
+import com.peakda.server.domain.spot.entity.WinterCategory
 import com.peakda.server.domain.spot.exception.SpotNotFoundException
 import com.peakda.server.domain.spot.repository.SpotRepository
+import com.peakda.server.domain.spot.repository.SpotWinterCategoryRepository
 import com.peakda.server.domain.user.entity.User
 import com.peakda.server.domain.user.repository.UserRepository
 import org.assertj.core.api.Assertions.assertThat
@@ -31,6 +33,8 @@ import org.springframework.data.domain.PageRequest as SpringPageRequest
 class SpotAdminServiceTest : IntegrationTestSupport() {
 
     @Autowired lateinit var spots: SpotRepository
+    @Autowired lateinit var winterCategories: SpotWinterCategoryRepository
+    @Autowired lateinit var winterSpotService: WinterSpotService
     @Autowired lateinit var attractions: AttractionRepository
     @Autowired lateinit var users: UserRepository
     @Autowired lateinit var auditLogs: AdminAuditLogRepository
@@ -42,7 +46,14 @@ class SpotAdminServiceTest : IntegrationTestSupport() {
 
     @BeforeEach
     fun setUp() {
-        service = SpotAdminService(spots, attractions, AttractionEligibilityProperties(setOf("12"), setOf(EXCLUDED)), auditRecorder)
+        service = SpotAdminService(
+            spots,
+            winterCategories,
+            winterSpotService,
+            attractions,
+            AttractionEligibilityProperties(setOf("12"), setOf(EXCLUDED)),
+            auditRecorder,
+        )
         adminId = users.saveAndFlush(User(OAuth2LoginType.KAKAO, "sa-admin", "SA관리자")).id!!
     }
 
@@ -97,6 +108,48 @@ class SpotAdminServiceTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `겨울 구분은 보낸 목록으로 바꾸고 바뀐 경우에만 감사 로그를 남긴다`() {
+        val spot = saveLocal("SA겨울 명소")
+        val other = saveLocal("SA겨울 아닌 명소")
+
+        service.updateWinterCategories(adminId, spot, setOf(WinterCategory.TREE, WinterCategory.WINTER), " 트리 ")
+        val replaced = service.updateWinterCategories(adminId, spot, setOf(WinterCategory.SUNRISE, WinterCategory.WINTER), null)
+        service.updateWinterCategories(adminId, spot, setOf(WinterCategory.WINTER, WinterCategory.SUNRISE), null)
+
+        assertThat(replaced.winterCategories).containsExactly(WinterCategory.SUNRISE, WinterCategory.WINTER)
+        assertThat(winterIds(WinterCategory.SUNRISE)).containsExactly(spot)
+        assertThat(winterIds(WinterCategory.TREE)).isEmpty()
+        assertThat(ids(service.list("SA겨울", null, null))).containsExactly(other, spot)
+        assertThat(auditLogs.findAll().filter { it.targetId == spot }.map { it.action })
+            .containsExactly(AdminAuditAction.SPOT_WINTER_CATEGORY_UPDATE, AdminAuditAction.SPOT_WINTER_CATEGORY_UPDATE)
+
+        assertThat(service.updateWinterCategories(adminId, spot, emptySet(), null).winterCategories).isEmpty()
+        assertThat(winterSpotService.isBloomInputRequired(spot)).isTrue()
+    }
+
+    @Test
+    fun `공개 겨울 명소 목록은 구분이 여러 개여도 한 번만 나오고 숨긴 명소를 뺀다`() {
+        val both = saveLocal("SA가 트리")
+        val flower = saveLocal("SA나 동백")
+        val hidden = saveLocal("SA다 숨김")
+        service.updateWinterCategories(adminId, both, setOf(WinterCategory.TREE, WinterCategory.SNOW), null)
+        service.updateWinterCategories(adminId, flower, setOf(WinterCategory.WINTER), null)
+        service.updateWinterCategories(adminId, hidden, setOf(WinterCategory.TREE), null)
+        service.updateVisibility(adminId, hidden, hidden = true, memo = null)
+        val page = SpringPageRequest.of(0, 50, Sort.by("name", "id"))
+
+        assertThat(winterSpotService.list(null, page).content.map { it.id }).containsExactly(both, flower)
+        assertThat(winterSpotService.list(null, page).content.first().categories)
+            .containsExactly(WinterCategory.TREE, WinterCategory.SNOW)
+        assertThat(winterSpotService.list(WinterCategory.TREE, page).content.map { it.id }).containsExactly(both)
+        assertThat(winterSpotService.isBloomInputRequired(both)).isFalse()
+        assertThat(winterSpotService.isBloomInputRequired(flower)).isTrue()
+    }
+
+    private fun winterIds(category: WinterCategory) =
+        ids(service.list("SA겨울", null, null, category, SpringPageRequest.of(0, 50)))
+
+    @Test
     fun `없는 스팟은 찾을 수 없다`() {
         assertThatThrownBy { service.updateVisibility(adminId, Long.MAX_VALUE, hidden = true, memo = null) }
             .isInstanceOf(SpotNotFoundException::class.java)
@@ -108,7 +161,7 @@ class SpotAdminServiceTest : IntegrationTestSupport() {
     private fun ids(page: org.springframework.data.domain.Page<SpotAdminView>): List<Long> = page.content.map { it.id }
 
     private fun SpotAdminService.list(q: String, type: SpotType?, hidden: Boolean?) =
-        list(q, type, hidden, SpringPageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "id")))
+        list(q, type, hidden, null, SpringPageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "id")))
 
     private fun saveLocal(name: String): Long =
         spots.saveAndFlush(Spot(SpotType.LOCAL, name = name, latitude = 37.5, longitude = 127.0)).id!!

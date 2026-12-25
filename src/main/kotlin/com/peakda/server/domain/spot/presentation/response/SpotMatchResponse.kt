@@ -29,5 +29,7 @@ data class SpotMatchResponse(
         val address: String?,
         @field:Schema(description = "ATTRACTION 일 때 attraction id", example = "501")
         val attractionId: Long?,
+        @field:Schema(description = "기록할 때 식물과 개화 상태가 필수인지. 트리·눈·일출 명소면 false", example = "true")
+        val bloomInputRequired: Boolean,
     )
 }

@@ -58,6 +58,9 @@ data class SpotRecordResponse(
 
     @field:Schema(description = "이모지 리액션 요약 (v2 피드와 동일, 최대 8종)")
     val reactions: ReactionOverviewResponse = ReactionOverviewResponse(emptyList(), false),
+
+    @field:Schema(description = "이번 게시로 새로 채운 겨울 빙고 칸. 없으면 빈 배열", example = "[\"record_tree\", \"record_winter\"]")
+    val completedMissions: List<String> = emptyList(),
 ) {
     @Schema(description = "스팟 요약")
     data class SpotSummary(
