@@ -15,6 +15,7 @@ import com.peakda.server.domain.spot.application.SpotRecordView
 import com.peakda.server.domain.spot.application.SpotService
 import com.peakda.server.domain.spot.application.SpotView
 import com.peakda.server.domain.spot.application.UserView
+import com.peakda.server.domain.spot.entity.BloomInput
 import com.peakda.server.domain.spot.entity.SpotRecordStatus
 import com.peakda.server.domain.spot.entity.SpotType
 import com.peakda.server.domain.spot.presentation.response.SpotDetailResponse
@@ -99,6 +100,7 @@ class SpotRecordReactionApiContractTest {
                 representativeImageUrl = null, bloom = null, visitTiming = null, operatingInfo = null,
                 recordCount = 1, recordPreview = listOf(summary), favorite = SpotDetailResponse.FavoriteState(false, false),
                 bloomInputRequired = true,
+                bloomInput = BloomInput.REQUIRED,
             ),
         )
 

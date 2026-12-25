@@ -1,5 +1,8 @@
 package com.peakda.server.domain.spot.application
 
+import com.peakda.server.domain.seasonal.repository.AttractionBloomRepository
+import com.peakda.server.domain.spot.entity.BloomInput
+import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.WinterCategory
 import com.peakda.server.domain.spot.repository.SpotWinterCategoryRepository
 import org.springframework.data.domain.Page
@@ -12,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional
 class WinterSpotService(
     private val spotWinterCategoryRepository: SpotWinterCategoryRepository,
     private val spotThumbnailResolver: SpotThumbnailResolver,
+    private val attractionBloomRepository: AttractionBloomRepository,
 ) {
 
     fun list(category: WinterCategory?, pageable: Pageable): Page<WinterSpotView> {
@@ -42,6 +46,12 @@ class WinterSpotService(
             .mapValues { (_, categories) -> categories.sorted() }
     }
 
-    /** 트리·눈·일출 명소는 고를 식물이 없어 식물과 개화 상태를 받지 않아도 된다. */
     fun isBloomInputRequired(spotId: Long): Boolean = categoriesOf(spotId).all { it.bloomInputRequired }
+
+    /** 트리·눈·일출 명소는 꽃 없이도 기록한다. 꽃·단풍 명소이기도 하면 그 계절의 기록도 받을 수 있게 입력은 보여 준다. */
+    fun bloomInputOf(spot: Spot): BloomInput = when {
+        isBloomInputRequired(requireNotNull(spot.id)) -> BloomInput.REQUIRED
+        spot.attractionId?.let(attractionBloomRepository::existsByAttractionId) ?: false -> BloomInput.OPTIONAL
+        else -> BloomInput.NONE
+    }
 }

@@ -6,6 +6,7 @@ import com.peakda.server.common.response.ApiResponse
 import com.peakda.server.common.security.principal.PrincipalDetails
 import com.peakda.server.domain.winter.presentation.request.ChangeWinterCouponPhoneRequest
 import com.peakda.server.domain.winter.presentation.request.ChangeWinterNextEventConsentRequest
+import com.peakda.server.domain.winter.presentation.response.WinterConsentTextResponse
 import com.peakda.server.domain.winter.presentation.response.WinterCouponEntryResponse
 import com.peakda.server.domain.winter.presentation.response.WinterNextEventConsentResponse
 import com.peakda.server.domain.winter.presentation.response.WinterSummaryResponse
@@ -39,6 +40,15 @@ interface WinterCouponControllerDocs {
         @Parameter(hidden = true)
         @AuthenticationPrincipal principal: PrincipalDetails,
     ): ResponseEntity<ApiResponse<WinterSummaryResponse>>
+
+    @Operation(
+        summary = "개인정보 동의 문구 조회",
+        description = "응모 화면에 보여 줄 문구와 버전을 준다. 응모할 때 본 문구의 버전을 consentVersion 으로 보낸다.",
+        security = [SecurityRequirement(name = "accessTokenCookie")],
+    )
+    @ApiErrorResponses(ErrorCode.UNAUTHORIZED)
+    @GetMapping("/coupon-consent")
+    fun getConsentText(): ResponseEntity<ApiResponse<WinterConsentTextResponse>>
 
     @Operation(
         summary = "내 쿠폰 응모 조회",

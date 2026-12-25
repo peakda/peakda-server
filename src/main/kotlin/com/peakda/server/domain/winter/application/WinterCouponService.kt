@@ -39,6 +39,7 @@ class WinterCouponService(
     private val completionRepository: WinterBingoCompletionRepository,
     private val captureDeletionRepository: WinterCaptureDeletionRepository,
     private val consentRepository: WinterNextEventConsentRepository,
+    private val textService: WinterTextService,
     private val privateStorage: PrivateObjectStorage,
     private val imageResizer: ImageResizer,
     private val properties: WinterEventProperties,
@@ -56,7 +57,7 @@ class WinterCouponService(
         if (properties.isEnded(clock.instant())) throw WinterEventEndedException()
         val instagramId = command.instagramId.trim().removePrefix("@")
         val consentVersion = command.consentVersion.trim()
-        if (!INSTAGRAM_ID.matches(instagramId) || consentVersion.length !in 1..CONSENT_VERSION_MAX_LENGTH) {
+        if (!INSTAGRAM_ID.matches(instagramId) || !textService.isKnownConsent(consentVersion)) {
             throw WinterCouponEntryInvalidException()
         }
         val phone = command.phone?.takeIf { it.isNotBlank() }?.let(::normalizePhone)
@@ -139,6 +140,7 @@ class WinterCouponService(
         maskedPhone = entry.maskedPhone,
         status = WinterCouponStatus.of(entry, announced),
         submittedAt = entry.submittedAt,
+        consentVersion = entry.consentVersion,
         entryEditable = isEntryEditable(announced),
         phoneEditable = isPhoneEditable(entry, announced),
     )
@@ -154,7 +156,6 @@ class WinterCouponService(
     private companion object {
         val INSTAGRAM_ID = Regex("[A-Za-z0-9._]{1,30}")
         val PHONE = Regex("010-?[0-9]{4}-?[0-9]{4}")
-        const val CONSENT_VERSION_MAX_LENGTH = 30
         const val CAPTURE_MAX_BYTES = 10L * 1024 * 1024
         val CAPTURE_VARIANT = ImageVariant("capture", 2160, 3840, ResizeMode.FIT, ImageFormat.JPEG, upscale = false)
         val UPLOAD_GRACE: Duration = Duration.ofHours(1)
