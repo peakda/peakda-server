@@ -10,7 +10,11 @@ interface WinterBingoCompletionRepository : JpaRepository<WinterBingoCompletion,
     fun findByUserId(userId: Long): List<WinterBingoCompletion>
     fun findByUserIdAndMission(userId: Long, mission: WinterMission): WinterBingoCompletion?
     fun existsByUserIdAndMission(userId: Long, mission: WinterMission): Boolean
+    fun countByUserId(userId: Long): Int
     fun deleteByUserId(userId: Long)
+
+    @Query("SELECT c.userId FROM WinterBingoCompletion c WHERE c.userId IN :userIds GROUP BY c.userId HAVING COUNT(c) = :count")
+    fun findUserIdsWithCount(userIds: Collection<Long>, count: Long): Set<Long>
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE WinterBingoCompletion c SET c.partnerUserId = NULL WHERE c.partnerUserId = :userId")

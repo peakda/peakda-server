@@ -18,4 +18,7 @@ data class StorageProperties(
      * 비어 있으면 presigned URL 로 폴백한다.
      */
     val publicBaseUrl: String = "",
+    /** 개인정보가 담긴 파일을 두는 비공개 버킷. [bucket] 은 CDN 으로 전부 공개되므로 같은 값을 쓸 수 없다. */
+    val privateBucket: String = "",
+    val privateUrlTtlSeconds: Long = 300,
 )
