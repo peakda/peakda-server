@@ -16,3 +16,4 @@ class WinterCouponEntryChangedException : BusinessException(ErrorCode.WINTER_COU
 class WinterCouponDrawNotReadyException : BusinessException(ErrorCode.WINTER_COUPON_DRAW_NOT_READY)
 class WinterCouponAlreadyAnnouncedException : BusinessException(ErrorCode.WINTER_COUPON_ALREADY_ANNOUNCED)
 class WinterCouponNotWinnerException : BusinessException(ErrorCode.WINTER_COUPON_NOT_WINNER)
+class WinterTextInvalidException : BusinessException(ErrorCode.WINTER_TEXT_INVALID)

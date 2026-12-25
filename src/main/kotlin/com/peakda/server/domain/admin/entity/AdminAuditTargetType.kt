@@ -13,4 +13,5 @@ enum class AdminAuditTargetType {
     CONGESTION_LINK,
     LAUNCH_ALERT,
     WINTER_COUPON,
+    WINTER_TEXT,
 }

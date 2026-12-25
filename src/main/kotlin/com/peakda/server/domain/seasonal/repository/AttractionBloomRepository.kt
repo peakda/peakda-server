@@ -29,6 +29,8 @@ interface AttractionBloomRepository : JpaRepository<AttractionBloom, Long> {
 
     fun findByAttractionId(attractionId: Long): List<AttractionBloom>
 
+    fun existsByAttractionId(attractionId: Long): Boolean
+
     fun findByBloomCategory(bloomCategory: BloomCategory): List<AttractionBloom>
 
     /** 카테고리에 태깅된 명소 id 를 출처 중복 없이(distinct) 페이지 단위로 조회. 추정 배치의 순회 단위. */

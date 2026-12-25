@@ -10,6 +10,7 @@ import com.peakda.server.domain.seasonal.entity.BloomStatus
 import com.peakda.server.domain.seasonal.entity.Estimator
 import com.peakda.server.domain.seasonal.entity.SeasonalBloomEstimate
 import com.peakda.server.domain.seasonal.repository.SeasonalBloomEstimateRepository
+import com.peakda.server.domain.spot.entity.BloomInput
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotFavorite
 import com.peakda.server.domain.spot.entity.SpotRecord
@@ -48,7 +49,7 @@ class SpotDetailServiceTest {
     private val assembler = mock(SpotRecordResponseAssembler::class.java)
     private val visitTimingService = mock(com.peakda.server.domain.visittiming.application.VisitTimingService::class.java)
 
-    private val winterSpotService = mock(WinterSpotService::class.java)
+    private val winterSpotService = mock(WinterSpotService::class.java) { BloomInput.REQUIRED }
     private val service = SpotDetailService(
         spotRepository,
         attractionRepository,

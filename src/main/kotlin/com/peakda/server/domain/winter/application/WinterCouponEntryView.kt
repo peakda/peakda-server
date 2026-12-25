@@ -7,6 +7,7 @@ data class WinterCouponEntryView(
     val maskedPhone: String?,
     val status: WinterCouponStatus,
     val submittedAt: Instant,
+    val consentVersion: String,
     val entryEditable: Boolean,
     val phoneEditable: Boolean,
 )

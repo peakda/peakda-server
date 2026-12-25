@@ -11,6 +11,7 @@ import com.peakda.server.domain.spot.application.SpotMatcher
 import com.peakda.server.domain.spot.application.SpotPreviewService
 import com.peakda.server.domain.spot.application.SpotService
 import com.peakda.server.domain.spot.application.WinterSpotService
+import com.peakda.server.domain.spot.entity.BloomInput
 import com.peakda.server.domain.spot.entity.Spot
 import com.peakda.server.domain.spot.entity.SpotType
 import com.peakda.server.domain.spot.presentation.request.SpotMatchRequest
@@ -77,12 +78,16 @@ class SpotController(
         return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, response))
     }
 
-    private fun Spot.toMatched(): MatchedSpot = MatchedSpot(
-        id = requireNotNull(id),
-        type = type,
-        name = name,
-        address = address,
-        attractionId = attractionId,
-        bloomInputRequired = winterSpotService.isBloomInputRequired(requireNotNull(id)),
-    )
+    private fun Spot.toMatched(): MatchedSpot {
+        val bloomInput = winterSpotService.bloomInputOf(this)
+        return MatchedSpot(
+            id = requireNotNull(id),
+            type = type,
+            name = name,
+            address = address,
+            attractionId = attractionId,
+            bloomInputRequired = bloomInput == BloomInput.REQUIRED,
+            bloomInput = bloomInput,
+        )
+    }
 }

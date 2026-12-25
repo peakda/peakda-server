@@ -5,8 +5,10 @@ import com.peakda.server.common.security.principal.PrincipalDetails
 import com.peakda.server.domain.winter.application.SubmitWinterCouponCommand
 import com.peakda.server.domain.winter.application.WinterCouponService
 import com.peakda.server.domain.winter.application.WinterSummaryService
+import com.peakda.server.domain.winter.application.WinterTextService
 import com.peakda.server.domain.winter.presentation.request.ChangeWinterCouponPhoneRequest
 import com.peakda.server.domain.winter.presentation.request.ChangeWinterNextEventConsentRequest
+import com.peakda.server.domain.winter.presentation.response.WinterConsentTextResponse
 import com.peakda.server.domain.winter.presentation.response.WinterCouponEntryResponse
 import com.peakda.server.domain.winter.presentation.response.WinterNextEventConsentResponse
 import com.peakda.server.domain.winter.presentation.response.WinterSummaryResponse
@@ -21,10 +23,14 @@ import org.springframework.web.multipart.MultipartFile
 class WinterCouponController(
     private val couponService: WinterCouponService,
     private val summaryService: WinterSummaryService,
+    private val textService: WinterTextService,
 ) : WinterCouponControllerDocs {
 
     override fun getSummary(principal: PrincipalDetails): ResponseEntity<ApiResponse<WinterSummaryResponse>> =
         ok(WinterSummaryResponse.from(summaryService.get(principal.userId())))
+
+    override fun getConsentText(): ResponseEntity<ApiResponse<WinterConsentTextResponse>> =
+        ok(WinterConsentTextResponse.from(textService.currentConsent()))
 
     override fun getEntry(principal: PrincipalDetails): ResponseEntity<ApiResponse<WinterCouponEntryResponse?>> =
         ok(couponService.get(principal.userId())?.let(WinterCouponEntryResponse::from))
