@@ -22,6 +22,9 @@ class SpotService(
     fun getById(id: Long): Spot =
         spotRepository.findById(id).orElseThrow { SpotNotFoundException() }
 
+    @Transactional(readOnly = true)
+    fun isVisible(id: Long): Boolean = spotRepository.existsByIdAndVisibleTrue(id)
+
     @Transactional
     fun findOrCreateForAttraction(attraction: Attraction): Spot {
         val attractionId = requireNotNull(attraction.id) { "attraction.id must not be null" }

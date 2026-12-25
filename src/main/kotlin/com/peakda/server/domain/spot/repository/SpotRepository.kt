@@ -15,6 +15,7 @@ import org.springframework.data.repository.query.Param
 
 interface SpotRepository : JpaRepository<Spot, Long> {
     fun findByTypeAndAttractionId(type: SpotType, attractionId: Long): Spot?
+    fun existsByIdAndVisibleTrue(id: Long): Boolean
     fun findByTypeAndKakaoPlaceId(type: SpotType, kakaoPlaceId: String): Spot?
 
     /** 명소 id 묶음에 대응하는 (이미 materialize 된) 명소형 Spot 들. 지도 핀에 spotId 를 채울 때 쓴다. */

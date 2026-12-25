@@ -10,6 +10,7 @@ import com.peakda.server.domain.festival.landmark.repository.LandmarkEventReposi
 import com.peakda.server.domain.festival.landmark.repository.LandmarkPhotoRepository
 import com.peakda.server.domain.festival.landmark.repository.LandmarkSourceRepository
 import com.peakda.server.domain.festival.repository.FestivalRepository
+import com.peakda.server.domain.spot.application.SpotService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -24,12 +25,14 @@ class LandmarkDetailService(
     private val sourceRepository: LandmarkSourceRepository,
     private val eventRepository: LandmarkEventRepository,
     private val festivalRepository: FestivalRepository,
+    private val spotService: SpotService,
     private val objectKeyUrlResolver: ObjectKeyUrlResolver,
 ) {
     @Transactional(readOnly = true)
     fun find(festivalId: Long, today: LocalDate): LandmarkDetailView? {
         val landmark = landmarkRepository.findByFestivalId(festivalId) ?: return null
         return LandmarkDetailView(
+            spotId = landmark.spotId?.takeIf(spotService::isVisible),
             regionLabel = landmark.regionLabel,
             preDawnEntry = landmark.preDawnEntry,
             placeType = landmark.placeType,

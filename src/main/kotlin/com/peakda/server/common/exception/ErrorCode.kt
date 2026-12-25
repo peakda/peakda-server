@@ -82,6 +82,7 @@ enum class ErrorCode(
     LANDMARK_NOT_FOUND(HttpStatus.NOT_FOUND, "트리·일출 명소를 찾을 수 없습니다."),
     LANDMARK_INVALID(HttpStatus.BAD_REQUEST, "명소 입력값이 올바르지 않습니다."),
     LANDMARK_NOT_PUBLISHABLE(HttpStatus.BAD_REQUEST, "공개에 필요한 항목이 비어 있습니다."),
+    LANDMARK_SPOT_UNAVAILABLE(HttpStatus.CONFLICT, "공개 중이고 좌표가 있는 명소를 공개 스팟에만 연결할 수 있습니다."),
     LANDMARK_TOUR_API_NOT_FOUND(HttpStatus.NOT_FOUND, "수집된 TourAPI 정보가 없습니다."),
     CONGESTION_LINK_NOT_FOUND(HttpStatus.NOT_FOUND, "혼잡도 연결을 찾을 수 없습니다."),
     CONGESTION_LINK_ATTRACTION_REQUIRED(HttpStatus.BAD_REQUEST, "연결할 명소를 지정해야 합니다."),

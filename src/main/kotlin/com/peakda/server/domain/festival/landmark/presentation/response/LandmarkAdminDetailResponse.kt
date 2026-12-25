@@ -53,6 +53,9 @@ data class LandmarkAdminDetailResponse(
     @field:Schema(description = "TourAPI contentid", example = "126439")
     val tourApiContentId: String?,
 
+    @field:Schema(description = "연결된 기록 스팟 id. 없으면 null", example = "1024")
+    val spotId: Long?,
+
     @field:Schema(description = "일출: 해 뜨기 전 입장. ALLOWED·NOT_ALLOWED·UNKNOWN. 트리면 null", example = "UNKNOWN")
     val preDawnEntry: LandmarkPreDawnEntry?,
 
@@ -219,6 +222,7 @@ data class LandmarkAdminDetailResponse(
             latitude = view.latitude,
             longitude = view.longitude,
             tourApiContentId = view.tourApiContentId,
+            spotId = view.spotId,
             preDawnEntry = view.preDawnEntry,
             placeType = view.placeType,
             storeType = view.storeType,
