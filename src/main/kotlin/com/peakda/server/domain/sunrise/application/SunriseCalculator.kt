@@ -13,7 +13,7 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 /**
- * 해수면 기준 일출 시각을 NOAA 태양 위치 공식으로 계산한다. 외부 API 없이 좌표와 날짜만 쓴다.
+ * 해수면 기준 일출·일몰과 시민박명 시각을 NOAA 태양 위치 공식으로 계산한다. 외부 API 없이 좌표와 날짜만 쓴다.
  *
  * 대기 굴절과 태양 반지름을 더한 천정각 90.833° 에서 해의 윗부분이 지평선에 닿는 때를 일출로 본다.
  * 한국천문연구원 발표값과 1~2분 안에서 맞는다. 고도·지형은 반영하지 않는다.
@@ -21,11 +21,25 @@ import kotlin.math.tan
 object SunriseCalculator {
 
     /** [date] (해당 지역 날짜) 의 일출 시각을 분 단위로 반올림해 돌려준다. 해가 뜨지 않는 날이면 null. */
-    fun sunrise(date: LocalDate, latitude: Double, longitude: Double): Instant? {
+    fun sunrise(date: LocalDate, latitude: Double, longitude: Double): Instant? =
+        sunTime(date, latitude, longitude, HORIZON_ZENITH, rising = true)
+
+    /** 하늘이 밝아지기 시작하는 때(시민박명 시작, 해가 지평선 아래 6°). */
+    fun civilDawn(date: LocalDate, latitude: Double, longitude: Double): Instant? =
+        sunTime(date, latitude, longitude, CIVIL_TWILIGHT_ZENITH, rising = true)
+
+    fun sunset(date: LocalDate, latitude: Double, longitude: Double): Instant? =
+        sunTime(date, latitude, longitude, HORIZON_ZENITH, rising = false)
+
+    /** 하늘이 어두워지는 때(시민박명 끝, 해가 지평선 아래 6°). */
+    fun civilDusk(date: LocalDate, latitude: Double, longitude: Double): Instant? =
+        sunTime(date, latitude, longitude, CIVIL_TWILIGHT_ZENITH, rising = false)
+
+    private fun sunTime(date: LocalDate, latitude: Double, longitude: Double, zenith: Double, rising: Boolean): Instant? {
         val julianDay = date.toEpochDay() + UNIX_EPOCH_JULIAN_DAY
-        val first = sunriseMinutesUtc(julianDay, latitude, longitude) ?: return null
+        val first = minutesUtc(julianDay, latitude, longitude, zenith, rising) ?: return null
         // 첫 계산 시각의 태양 위치로 한 번 더 계산해 오차를 줄인다.
-        val refined = sunriseMinutesUtc(julianDay + first / MINUTES_PER_DAY, latitude, longitude) ?: return null
+        val refined = minutesUtc(julianDay + first / MINUTES_PER_DAY, latitude, longitude, zenith, rising) ?: return null
         // [date] UTC 자정 기준 분이다. 동쪽 경도에서는 음수가 나오며(한국의 1월 1일 일출은 UTC 로 전날 22시대),
         // 그대로 더하면 [date] 현지 아침이 된다.
         return date.atStartOfDay().toInstant(ZoneOffset.UTC)
@@ -33,18 +47,18 @@ object SunriseCalculator {
             .truncatedTo(ChronoUnit.MINUTES)
     }
 
-    private fun sunriseMinutesUtc(julianDay: Double, latitude: Double, longitude: Double): Double? {
+    private fun minutesUtc(julianDay: Double, latitude: Double, longitude: Double, zenith: Double, rising: Boolean): Double? {
         val t = (julianDay - J2000) / DAYS_PER_CENTURY
         val equationOfTime = equationOfTimeMinutes(t)
         val declination = sunDeclination(t)
-        val hourAngle = sunriseHourAngle(latitude, declination) ?: return null
-        val delta = longitude + Math.toDegrees(hourAngle)
+        val hourAngle = Math.toDegrees(hourAngle(latitude, declination, zenith) ?: return null)
+        val delta = if (rising) longitude + hourAngle else longitude - hourAngle
         return NOON_MINUTES - 4.0 * delta - equationOfTime
     }
 
-    private fun sunriseHourAngle(latitude: Double, declination: Double): Double? {
+    private fun hourAngle(latitude: Double, declination: Double, zenith: Double): Double? {
         val lat = Math.toRadians(latitude)
-        val arg = cos(Math.toRadians(SUNRISE_ZENITH)) / (cos(lat) * cos(declination)) - tan(lat) * tan(declination)
+        val arg = cos(Math.toRadians(zenith)) / (cos(lat) * cos(declination)) - tan(lat) * tan(declination)
         if (abs(arg) > 1.0) return null
         return acos(arg)
     }
@@ -100,7 +114,8 @@ object SunriseCalculator {
         return Math.toDegrees(value) * 4.0
     }
 
-    private const val SUNRISE_ZENITH = 90.833
+    private const val HORIZON_ZENITH = 90.833
+    private const val CIVIL_TWILIGHT_ZENITH = 96.0
     private const val J2000 = 2451545.0
     private const val DAYS_PER_CENTURY = 36525.0
     private const val UNIX_EPOCH_JULIAN_DAY = 2440587.5
