@@ -42,7 +42,7 @@ class WinterCouponCleanupService(
 
     private fun hasExpiredEntry(now: Instant): Boolean {
         val announcedAt = stateRepository.find().announcedAt ?: return false
-        return !now.isBefore(announcedAt.plus(properties.couponRetention)) && entryRepository.existsByPurgedAtIsNull()
+        return !now.isBefore(properties.couponPurgeAt(announcedAt)) && entryRepository.existsByPurgedAtIsNull()
     }
 
     private fun purgeBatch(now: Instant): Int {

@@ -143,6 +143,7 @@ class WinterCouponAdminService(
         winnerCount = entryRepository.countByWinnerTrue(),
         sentCount = entryRepository.countByCouponSentAtIsNotNull(),
         announcedAt = state.announcedAt,
+        purgeAt = state.announcedAt?.let(properties::couponPurgeAt),
     )
 
     private fun record(adminId: Long, action: AdminAuditAction, targetId: Long, memo: String) {

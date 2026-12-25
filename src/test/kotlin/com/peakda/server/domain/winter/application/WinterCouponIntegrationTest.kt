@@ -210,6 +210,7 @@ class WinterCouponIntegrationTest : IntegrationTestSupport() {
     @Test
     fun `발표 후 보관 기간이 지나면 개인정보와 캡처를 지우고 결과는 남긴다`() {
         val (winner, loser) = announcedPair()
+        assertThat(admin.overview().purgeAt).isEqualTo(clock.now.plus(Duration.ofDays(29)))
         clock.now = clock.now.plus(Duration.ofDays(29)).minusSeconds(1)
         assertThat(cleanup.hasWork()).isFalse()
         clock.now = clock.now.plusSeconds(1)

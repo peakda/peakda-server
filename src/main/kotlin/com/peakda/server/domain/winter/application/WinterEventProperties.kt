@@ -18,4 +18,6 @@ data class WinterEventProperties(
     val couponRetention: Duration = Duration.ofDays(29),
 ) {
     fun isEnded(now: Instant): Boolean = !now.isBefore(endsAt)
+
+    fun couponPurgeAt(announcedAt: Instant): Instant = announcedAt.plus(couponRetention)
 }

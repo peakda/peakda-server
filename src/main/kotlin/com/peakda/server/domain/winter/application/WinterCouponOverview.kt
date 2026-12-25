@@ -10,4 +10,5 @@ data class WinterCouponOverview(
     val winnerCount: Long,
     val sentCount: Long,
     val announcedAt: Instant?,
+    val purgeAt: Instant?,
 )

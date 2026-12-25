@@ -26,6 +26,9 @@ data class WinterCouponOverviewResponse(
 
     @field:Schema(description = "발표한 시각. 발표 전이면 null", nullable = true)
     val announcedAt: Instant?,
+
+    @field:Schema(description = "응모자의 아이디·번호·캡처를 지우기 시작하는 시각. 발표 전이면 null", nullable = true)
+    val purgeAt: Instant?,
 ) {
     companion object {
         fun from(overview: WinterCouponOverview): WinterCouponOverviewResponse = WinterCouponOverviewResponse(
@@ -36,6 +39,7 @@ data class WinterCouponOverviewResponse(
             winnerCount = overview.winnerCount,
             sentCount = overview.sentCount,
             announcedAt = overview.announcedAt,
+            purgeAt = overview.purgeAt,
         )
     }
 }
