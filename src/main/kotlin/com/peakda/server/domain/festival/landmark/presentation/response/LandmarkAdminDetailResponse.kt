@@ -134,6 +134,27 @@ data class LandmarkAdminDetailResponse(
     @field:Schema(description = "대중교통")
     val transit: String?,
 
+    @field:Schema(description = "기간 메모", example = "해돋이 7:42. 새해 아침 행사는 7~8시예요.")
+    val periodNote: String?,
+
+    @field:Schema(description = "장소 메모. 관람 지점 아래에 보인다", example = "주소는 산 아래 탐방지원센터예요. 정상까지 1.9km 더 올라가요.")
+    val placeNote: String?,
+
+    @field:Schema(description = "운영 시간 메모", example = "기상특보가 나오면 탐방로가 닫힐 수 있어요.")
+    val operatingHoursNote: String?,
+
+    @field:Schema(description = "요금 메모", example = "주차비만 내면 돼요.")
+    val admissionFeeNote: String?,
+
+    @field:Schema(description = "주의사항", example = "아이젠과 헤드랜턴은 필수예요")
+    val caution: String?,
+
+    @field:Schema(description = "주의사항 메모", example = "정해진 탐방로만 걸으세요.")
+    val cautionNote: String?,
+
+    @field:Schema(description = "자가 차량. 줄을 바꾸면 항목이 나뉜다", example = "의상대주차장")
+    val directionsCar: String?,
+
     @field:Schema(description = "날짜 예외")
     val dateRules: List<DateRule>,
 
@@ -249,6 +270,13 @@ data class LandmarkAdminDetailResponse(
             parkingFee = view.parkingFee,
             parkingNote = view.parkingNote,
             transit = view.transit,
+            periodNote = view.periodNote,
+            placeNote = view.placeNote,
+            operatingHoursNote = view.operatingHoursNote,
+            admissionFeeNote = view.admissionFeeNote,
+            caution = view.caution,
+            cautionNote = view.cautionNote,
+            directionsCar = view.directionsCar,
             dateRules = view.dateRules.map { DateRule(it.startsOn, it.endsOn, it.ruleType, it.content, it.alternative) },
             events = view.events.map { Event(it.festivalId, it.name, it.startsOn, it.endsOn) },
             sources = view.sources.map { Source(it.name, it.url, it.sourceType, it.verifiedOn) },

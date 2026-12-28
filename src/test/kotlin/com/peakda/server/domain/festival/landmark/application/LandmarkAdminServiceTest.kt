@@ -2,6 +2,7 @@ package com.peakda.server.domain.festival.landmark.application
 
 import com.peakda.server.common.test.IntegrationTestSupport
 import com.peakda.server.domain.festival.entity.Festival
+import com.peakda.server.domain.festival.entity.FestivalEditorial
 import com.peakda.server.domain.festival.entity.FestivalEditorialStatus
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.entity.FestivalSource
@@ -17,6 +18,7 @@ import com.peakda.server.domain.festival.landmark.entity.LandmarkUsageCondition
 import com.peakda.server.domain.festival.landmark.exception.LandmarkInvalidException
 import com.peakda.server.domain.festival.landmark.exception.LandmarkNotFoundException
 import com.peakda.server.domain.festival.landmark.exception.LandmarkNotPublishableException
+import com.peakda.server.domain.festival.landmark.presentation.request.SaveLandmarkRequest
 import com.peakda.server.domain.festival.landmark.repository.LandmarkSourceRepository
 import com.peakda.server.domain.festival.application.FestivalAdminService
 import com.peakda.server.domain.festival.repository.FestivalEditorialRepository
@@ -138,6 +140,84 @@ class LandmarkAdminServiceTest : IntegrationTestSupport() {
     }
 
     @Test
+    fun `공개 조건이 비어 있던 공개 명소도 메모를 고칠 수 있고 기존 대표 사진은 그대로 둔다`() {
+        val id = requireNotNull(saveFestival("기존 일출 LMK", FestivalKind.SUNRISE, FestivalSource.MANUAL, endsOn = LocalDate.of(2027, 1, 1)).id)
+        editorialRepository.save(
+            FestivalEditorial(
+                festivalId = id,
+                status = FestivalEditorialStatus.PUBLISHED,
+                heroImageUrl = "curations/old/main.webp",
+                placeNote = "정상까지 1.9km예요. · 사진: 홍길동",
+                caution = "아이젠 필수",
+            ),
+        )
+        flushAndClear()
+
+        val before = service.detail(id)
+        assertThat(before.placeNote).isEqualTo("정상까지 1.9km예요. · 사진: 홍길동")
+        assertThat(before.photos.map { it.imageKey }).containsExactly("curations/old/main.webp")
+
+        val command = sunrise(name = "기존 일출 LMK").copy(
+            regionLabel = null,
+            sources = emptyList(),
+            photoKeys = before.photos.map { it.imageKey },
+            notes = SaveLandmarkNotesCommand(placeNote = "정상까지 1.9km예요."),
+        )
+        service.update(ADMIN_ID, id, command, TODAY)
+        flushAndClear()
+
+        val after = service.detail(id)
+        assertThat(after.status).isEqualTo(FestivalEditorialStatus.PUBLISHED)
+        assertThat(after.placeNote).isEqualTo("정상까지 1.9km예요.")
+        assertThat(after.caution).isEqualTo("아이젠 필수")
+        assertThat(editorialRepository.findByFestivalId(id)?.heroImageUrl).isEqualTo("curations/old/main.webp")
+        assertThat(festivalRepository.findById(id).orElseThrow().startsOn).isEqualTo(LocalDate.of(2026, 12, 31))
+        assertThat(festivalRepository.findById(id).orElseThrow().endsOn).isEqualTo(LocalDate.of(2027, 1, 1))
+
+        service.update(ADMIN_ID, id, command.copy(notes = SaveLandmarkNotesCommand(placeNote = "", caution = "")), TODAY)
+        flushAndClear()
+
+        assertThat(service.detail(id).placeNote).isNull()
+        assertThat(service.detail(id).caution).isNull()
+    }
+
+    @Test
+    fun `기존 공개 트리는 장소 유형이 비어 있어도 저장되고 전시 기간이 유지되며, 일출로 바꾸면 종료일을 지운다`() {
+        val endsOn = LocalDate.of(2027, 1, 4)
+        val id = requireNotNull(saveFestival("기존 트리 LMK", FestivalKind.TREE, FestivalSource.MANUAL, endsOn = endsOn).id)
+        editorialRepository.save(FestivalEditorial(festivalId = id, status = FestivalEditorialStatus.PUBLISHED))
+        flushAndClear()
+
+        val command = tree(name = "기존 트리 LMK", endsOn = endsOn)
+            .copy(startsOn = LocalDate.of(2026, 12, 31), placeType = null, regionLabel = null, sources = emptyList())
+        service.update(ADMIN_ID, id, command, TODAY)
+        flushAndClear()
+
+        val saved = festivalRepository.findById(id).orElseThrow()
+        assertThat(saved.startsOn).isEqualTo(LocalDate.of(2026, 12, 31))
+        assertThat(saved.endsOn).isEqualTo(endsOn)
+        assertThat(saved.isDateConfirmed).isTrue()
+
+        service.update(ADMIN_ID, id, sunrise(name = "기존 트리 LMK").copy(regionLabel = null), TODAY)
+        flushAndClear()
+
+        assertThat(festivalRepository.findById(id).orElseThrow().endsOn).isNull()
+    }
+
+    @Test
+    fun `저장 요청의 메모는 없으면 유지, 공백이면 지움으로 넘긴다`() {
+        val notes = SaveLandmarkRequest(
+            kind = FestivalKind.SUNRISE,
+            name = "이름",
+            viewpointName = "정상",
+            placeNote = "  ",
+            caution = " 미끄러워요 ",
+        ).toCommand().notes
+
+        assertThat(notes).isEqualTo(SaveLandmarkNotesCommand(placeNote = "", caution = "미끄러워요"))
+    }
+
+    @Test
     fun `점등 확인 트리는 점등·소등 시각이, 확정 종료일은 종료일이 있어야 공개된다`() {
         val id = service.create(ADMIN_ID, tree().copy(lightsOffAt = null), TODAY)
         assertThatThrownBy { service.publish(ADMIN_ID, id) }.isInstanceOf(LandmarkNotPublishableException::class.java)
@@ -240,9 +320,23 @@ class LandmarkAdminServiceTest : IntegrationTestSupport() {
     private fun ids(query: String, kind: FestivalKind?, status: FestivalEditorialStatus?): List<Long> =
         service.list(query, kind, status, null, TODAY, Pageable.unpaged()).content.map { it.festivalId }
 
-    private fun saveFestival(name: String, kind: FestivalKind): Festival = festivalRepository.saveAndFlush(
-        Festival(name = name, venue = "광장", startDate = "2026-12-31", startsOn = LocalDate.of(2026, 12, 31), kind = kind),
-    )
+    private fun saveFestival(
+        name: String,
+        kind: FestivalKind,
+        source: FestivalSource = FestivalSource.PUBLIC_DATA,
+        endsOn: LocalDate? = null,
+    ): Festival =
+        festivalRepository.saveAndFlush(
+            Festival(
+                name = name,
+                venue = "광장",
+                startDate = "2026-12-31",
+                startsOn = LocalDate.of(2026, 12, 31),
+                endsOn = endsOn,
+                kind = kind,
+                source = source,
+            ),
+        )
 
     private fun flushAndClear() {
         entityManager.flush()
