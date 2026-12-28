@@ -3,6 +3,7 @@ package com.peakda.server.domain.festival.landmark.presentation.request
 import com.peakda.server.domain.festival.entity.FestivalKind
 import com.peakda.server.domain.festival.landmark.application.SaveLandmarkCommand
 import com.peakda.server.domain.festival.landmark.application.SaveLandmarkDateRuleCommand
+import com.peakda.server.domain.festival.landmark.application.SaveLandmarkNotesCommand
 import com.peakda.server.domain.festival.landmark.application.SaveLandmarkSourceCommand
 import com.peakda.server.domain.festival.landmark.application.SaveLandmarkTextItemCommand
 import com.peakda.server.domain.festival.landmark.entity.LandmarkDateRuleType
@@ -134,7 +135,7 @@ data class SaveLandmarkRequest(
     @field:Schema(description = "대표 사진 object key(이미지 업로드 usage=PHOTO). 배열 순서가 노출 순서다")
     val photoKeys: List<@NotBlank @Size(max = 500) String> = emptyList(),
 
-    @field:Size(max = 100)
+    @field:Size(max = 300)
     @field:Schema(description = "사진 크레딧", example = "ⓒ 비짓제주")
     val photoCredit: String? = null,
 
@@ -156,6 +157,34 @@ data class SaveLandmarkRequest(
     @field:Size(max = 500)
     @field:Schema(description = "대중교통", example = "성산일출봉 입구 정류장 하차 후 도보 5분")
     val transit: String? = null,
+
+    @field:Size(max = 1000)
+    @field:Schema(description = "기간 메모. null 이면 저장된 값을 두고, 빈 문자열이면 지운다", example = "해돋이 7:42. 새해 아침 행사는 7~8시예요.")
+    val periodNote: String? = null,
+
+    @field:Size(max = 1000)
+    @field:Schema(description = "장소 메모. 관람 지점 아래에 보인다. null 이면 저장된 값을 두고, 빈 문자열이면 지운다", example = "주소는 산 아래 탐방지원센터예요. 정상까지 1.9km 더 올라가요.")
+    val placeNote: String? = null,
+
+    @field:Size(max = 1000)
+    @field:Schema(description = "운영 시간 메모. null 이면 저장된 값을 두고, 빈 문자열이면 지운다", example = "기상특보가 나오면 탐방로가 닫힐 수 있어요.")
+    val operatingHoursNote: String? = null,
+
+    @field:Size(max = 1000)
+    @field:Schema(description = "요금 메모. null 이면 저장된 값을 두고, 빈 문자열이면 지운다", example = "주차비만 내면 돼요.")
+    val admissionFeeNote: String? = null,
+
+    @field:Size(max = 1000)
+    @field:Schema(description = "주의사항. null 이면 저장된 값을 두고, 빈 문자열이면 지운다", example = "아이젠과 헤드랜턴은 필수예요")
+    val caution: String? = null,
+
+    @field:Size(max = 1000)
+    @field:Schema(description = "주의사항 메모. null 이면 저장된 값을 두고, 빈 문자열이면 지운다", example = "정해진 탐방로만 걸으세요.")
+    val cautionNote: String? = null,
+
+    @field:Size(max = 5000)
+    @field:Schema(description = "자가 차량. 줄을 바꾸면 항목이 나뉜다. null 이면 저장된 값을 두고, 빈 문자열이면 지운다", example = "의상대주차장")
+    val directionsCar: String? = null,
 
     @field:Valid
     @field:Size(max = 30)
@@ -264,6 +293,15 @@ data class SaveLandmarkRequest(
         parkingFee = parkingFee,
         parkingNote = parkingNote.trimToNull(),
         transit = transit.trimToNull(),
+        notes = SaveLandmarkNotesCommand(
+            periodNote = periodNote?.trim(),
+            placeNote = placeNote?.trim(),
+            operatingHoursNote = operatingHoursNote?.trim(),
+            admissionFeeNote = admissionFeeNote?.trim(),
+            caution = caution?.trim(),
+            cautionNote = cautionNote?.trim(),
+            directionsCar = directionsCar?.trim(),
+        ),
         dateRules = dateRules.map {
             SaveLandmarkDateRuleCommand(
                 startsOn = it.startsOn,
