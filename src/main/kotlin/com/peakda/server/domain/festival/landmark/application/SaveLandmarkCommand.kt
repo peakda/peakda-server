@@ -47,6 +47,7 @@ data class SaveLandmarkCommand(
     val parkingFee: LandmarkParkingFee?,
     val parkingNote: String?,
     val transit: String?,
+    val notes: SaveLandmarkNotesCommand = SaveLandmarkNotesCommand(),
     val dateRules: List<SaveLandmarkDateRuleCommand>,
     val eventFestivalIds: List<Long>,
     val sources: List<SaveLandmarkSourceCommand>,

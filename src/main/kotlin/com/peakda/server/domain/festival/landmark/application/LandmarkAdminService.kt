@@ -142,14 +142,22 @@ class LandmarkAdminService(
             tips = highlights.map { LandmarkAdminDetailView.TextItem(it.title, it.body) },
             checks = checkRepository.findByFestivalIdOrderBySortOrderAsc(festivalId)
                 .map { LandmarkAdminDetailView.TextItem(it.title, it.body) },
-            photos = photoRepository.findByFestivalIdOrderBySortOrderAsc(festivalId)
-                .map { LandmarkAdminDetailView.Photo(it.imageKey, objectKeyUrlResolver.resolve(it.imageKey)) },
+            photos = photoRepository.findByFestivalIdOrderBySortOrderAsc(festivalId).map { it.imageKey }
+                .ifEmpty { listOfNotNull(editorial?.heroImageUrl) }
+                .map { LandmarkAdminDetailView.Photo(it, objectKeyUrlResolver.resolve(it)) },
             photoCredit = landmark?.photoCredit,
             parkingName = landmark?.parkingName,
             parkingAddress = landmark?.parkingAddress,
             parkingFee = landmark?.parkingFee,
             parkingNote = landmark?.parkingNote,
             transit = editorial?.directionsTransit,
+            periodNote = editorial?.periodNote,
+            placeNote = editorial?.placeNote,
+            operatingHoursNote = editorial?.operatingHoursNote,
+            admissionFeeNote = editorial?.admissionFeeNote,
+            caution = editorial?.caution,
+            cautionNote = editorial?.cautionNote,
+            directionsCar = editorial?.directionsCar,
             dateRules = dateRuleRepository.findByFestivalIdOrderBySortOrderAsc(festivalId).map {
                 LandmarkAdminDetailView.DateRule(it.startsOn, it.endsOn, it.ruleType, it.content, it.alternative)
             },
@@ -183,12 +191,16 @@ class LandmarkAdminService(
         validateDraft(normalized, festivalId)
         val editorial = editorialRepository.findByFestivalId(festivalId)
             ?: editorialRepository.save(FestivalEditorial(festivalId = festivalId, status = FestivalEditorialStatus.DRAFT))
-        if (editorial.status == FestivalEditorialStatus.PUBLISHED && !normalized.publishRequirement().isMet()) {
+        val landmark = landmarkRepository.findByFestivalId(festivalId)
+            ?: landmarkRepository.save(FestivalLandmark(festivalId = festivalId))
+        // 공개 조건이 생기기 전에 공개된 명소는 조건이 비어 있어도 고칠 수 있어야 한다.
+        if (editorial.status == FestivalEditorialStatus.PUBLISHED &&
+            publishRequirement(festival, landmark).isMet() &&
+            !normalized.publishRequirement().isMet()
+        ) {
             throw LandmarkNotPublishableException()
         }
         festivalAdminService.updateManual(festivalId, normalized.toFestivalCommand(existing = festival, today = today))
-        val landmark = landmarkRepository.findByFestivalId(festivalId)
-            ?: landmarkRepository.save(FestivalLandmark(festivalId = festivalId))
         landmark.applyCommand(normalized)
         editorial.applyCommand(normalized)
         editorial.markModified()
@@ -200,21 +212,7 @@ class LandmarkAdminService(
     fun publish(adminId: Long, festivalId: Long) {
         val festival = findLandmarkFestival(festivalId)
         val landmark = landmarkRepository.findByFestivalId(festivalId)
-        val requirement = LandmarkPublishRequirement(
-            kind = festival.kind,
-            regionLabel = landmark?.regionLabel,
-            latitude = festival.latitude,
-            longitude = festival.longitude,
-            sourceCount = sourceRepository.countByFestivalId(festivalId).toInt(),
-            placeType = landmark?.placeType,
-            storeType = landmark?.storeType,
-            endDateStatus = landmark?.endDateStatus,
-            endsOn = festival.endsOn,
-            lightingStatus = landmark?.lightingStatus,
-            lightsOnAt = landmark?.lightsOnAt,
-            lightsOffAt = landmark?.lightsOffAt,
-        )
-        if (!requirement.isMet()) throw LandmarkNotPublishableException()
+        if (!publishRequirement(festival, landmark).isMet()) throw LandmarkNotPublishableException()
         val editorial = editorialRepository.findByFestivalId(festivalId)
             ?: editorialRepository.save(FestivalEditorial(festivalId = festivalId, status = FestivalEditorialStatus.DRAFT))
         if (editorial.status != FestivalEditorialStatus.PUBLISHED) {
@@ -331,6 +329,22 @@ class LandmarkAdminService(
         }
     }
 
+    private fun publishRequirement(festival: Festival, landmark: FestivalLandmark?): LandmarkPublishRequirement =
+        LandmarkPublishRequirement(
+            kind = festival.kind,
+            regionLabel = landmark?.regionLabel,
+            latitude = festival.latitude,
+            longitude = festival.longitude,
+            sourceCount = sourceRepository.countByFestivalId(requireNotNull(festival.id)).toInt(),
+            placeType = landmark?.placeType,
+            storeType = landmark?.storeType,
+            endDateStatus = landmark?.endDateStatus,
+            endsOn = festival.endsOn,
+            lightingStatus = landmark?.lightingStatus,
+            lightsOnAt = landmark?.lightsOnAt,
+            lightsOffAt = landmark?.lightsOffAt,
+        )
+
     private fun SaveLandmarkCommand.publishRequirement(): LandmarkPublishRequirement = LandmarkPublishRequirement(
         kind = kind,
         regionLabel = regionLabel,
@@ -354,7 +368,8 @@ class LandmarkAdminService(
             venue = viewpointName,
             // 일출 명소는 기간이 없지만 festivals.start_date 가 필수라 처음 등록한 날을 그대로 둔다.
             startsOn = if (treeDates) requireNotNull(startsOn) else existing?.startsOn ?: today,
-            endsOn = if (treeDates) endsOn else null,
+            // 새해 해돋이 기간이 저장된 일출은 화면에 기간 칸이 없으므로 저장된 종료일을 지킨다.
+            endsOn = if (treeDates) endsOn else existing?.takeIf { it.kind == FestivalKind.SUNRISE }?.endsOn,
             roadAddress = roadAddress,
             latitude = latitude,
             longitude = longitude,
@@ -395,6 +410,13 @@ class LandmarkAdminService(
         admissionFee = command.admissionFee
         directionsTransit = command.transit
         heroImageUrl = command.photoKeys.firstOrNull()
+        command.notes.periodNote?.let { periodNote = it.ifEmpty { null } }
+        command.notes.placeNote?.let { placeNote = it.ifEmpty { null } }
+        command.notes.operatingHoursNote?.let { operatingHoursNote = it.ifEmpty { null } }
+        command.notes.admissionFeeNote?.let { admissionFeeNote = it.ifEmpty { null } }
+        command.notes.caution?.let { caution = it.ifEmpty { null } }
+        command.notes.cautionNote?.let { cautionNote = it.ifEmpty { null } }
+        command.notes.directionsCar?.let { directionsCar = it.ifEmpty { null } }
     }
 
     private fun replaceChildren(festivalId: Long, editorialId: Long, command: SaveLandmarkCommand) {

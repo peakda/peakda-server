@@ -127,7 +127,7 @@ interface LandmarkAdminControllerDocs {
 
     @Operation(
         summary = "트리·일출 명소 저장",
-        description = "공개 상태는 그대로 둔다. 공개 중인 명소는 공개 조건을 채워야 저장된다. 하위 목록은 요청 배열로 전부 교체한다.",
+        description = "공개 상태는 그대로 둔다. 공개 조건을 채운 공개 명소는 조건을 비우는 저장을 거절한다. 하위 목록은 요청 배열로 전부 교체한다.",
         security = [SecurityRequirement(name = "accessTokenCookie")],
     )
     @ApiErrorResponses(
