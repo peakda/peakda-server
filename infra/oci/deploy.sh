@@ -1,6 +1,6 @@
 #!/bin/bash
 # 사용법: deploy.sh <커밋 SHA> <GitHub actor>    (GITHUB_TOKEN 은 stdin)
-# 실행 중에 덮어쓰지 않도록 이 파일과 deploy-gate.sh 는 자동 갱신하지 않는다(operations.md "스크립트 갱신").
+# 실행 중에 덮어쓰지 않도록 이 파일과 deploy-gate.sh 는 자동 갱신하지 않는다.
 set -euo pipefail
 
 APP_DIR=/opt/peakda
@@ -17,7 +17,7 @@ die() {
 
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "커밋 SHA 형식이 아니다: $SHA"
 cd "$APP_DIR"
-[[ -f .env ]] || die ".env 가 없다. operations.md 의 초기 설정을 먼저 한다"
+[[ -f .env ]] || die ".env 가 없다. 초기 설정을 먼저 한다"
 
 TOKEN=""
 read -r TOKEN || true
