@@ -1,7 +1,6 @@
 #!/bin/bash
 # 관리자 화면 배포 키의 forced command. 인자는 그 키가 배포할 수 있는 환경(prod|dev)이다.
 # 사용법: tar -C dist -czf - . | ssh <host> "deploy-admin <prod|dev> <커밋 SHA>"
-# 키 등록과 되돌리기는 operations.md "관리자 화면".
 set -euo pipefail
 
 ADMIN_DIR=/opt/peakda/admin

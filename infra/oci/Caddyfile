@@ -133,3 +133,17 @@ winter.peakda.com {
 	header -Server
 	reverse_proxy peakda-winter:3000
 }
+
+# 본 사이트(peakda-front). DNS(www·landing·peakda.com → 서버 IP)를 먼저 연결한 뒤 반영한다.
+www.peakda.com, landing.peakda.com {
+	encode gzip
+	header -Server
+	reverse_proxy peakda-front:3000 {
+		# Next 가 붙이는 CDN 용 캐시 헤더를 브라우저용으로 바꾼다. 그대로 두면 브라우저가 옛 화면을 보여줄 수 있다.
+		header_down Cache-Control "^s-maxage=.*$" "public, max-age=0, must-revalidate"
+	}
+}
+
+peakda.com {
+	redir https://www.peakda.com{uri} permanent
+}
