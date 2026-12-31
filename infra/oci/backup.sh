@@ -1,5 +1,5 @@
 #!/bin/bash
-# PostgreSQL·Redis 를 .env 의 BACKUP_BUCKET 에 올린다. 주기(cron)와 보관 기간(버킷 수명 주기)은 operations.md.
+# PostgreSQL·Redis 를 .env 의 BACKUP_BUCKET 에 올린다.
 set -euo pipefail
 
 APP_DIR=/opt/peakda
