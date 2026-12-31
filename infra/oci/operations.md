@@ -15,6 +15,7 @@ AWS 무료 플랜 크레딧이 2026-10-14 전후로 소진되어 prod 를 OCI Al
 | 관리자 화면 | `admin.peakda.com`·`admin-dev.peakda.com` → Caddy 정적 서빙(`/opt/peakda/admin`). 아래 "관리자 화면" |
 | 새해 일출 이벤트 | `sunrise.peakda.com` → Caddy → `peakda-sunrise` 컨테이너(`/opt/peakda-sunrise`, 별도 compose). 코드·배포는 `peakda/peakda-sunrise` 저장소 |
 | 겨울 이벤트 | `winter.peakda.com` → Caddy → `peakda-winter` 컨테이너(`/opt/peakda-winter`, 별도 compose). 코드·배포는 `peakda/peakda-winter` 저장소. 두 이벤트 앱의 절차는 아래 "이벤트 앱" |
+| 본 사이트 | `www.peakda.com`·`landing.peakda.com` → Caddy → `peakda-front` 컨테이너(`/opt/peakda-front`, 별도 compose, 상한 512MB). `peakda.com` 은 www 로 보낸다. 코드·배포는 `peakda/peakda-front` 저장소. 아래 "본 사이트" |
 | 개발 서버 | `api-dev.peakda.com` 블록은 `/opt/peakda-dev/Caddy.public` 에 있고, 운영 배포가 Caddyfile 에 덧붙여 함께 검증한다 |
 | 백업 | 6시간마다 PostgreSQL 덤프·Redis 스냅샷 → `peakda-prod-backup`(30일 보관) |
 | DNS | 가비아 DNS (등록처와 같은 곳) |
@@ -390,6 +391,19 @@ ssh ubuntu@$HOST 'cd /opt/peakda && docker compose up -d app'
 - 3 이 먼저 나가도 다른 도메인은 그대로 돌고 그 주소만 열리지 않는다. 다만 인증서 발급 재시도 간격이 점점 길어지므로,
   DNS 를 나중에 넣었다면 `ssh peakda-prod 'docker exec peakda-caddy caddy reload --force --config /etc/caddy/Caddyfile'` 로 바로 다시 받는다
 - 되돌리기는 앱 저장소에서 이전 커밋을 다시 배포한다. 운영 배포가 일주일 넘은 이미지를 지우므로 서버의 이전 이미지에 기대지 않는다
+
+### 본 사이트 (peakda-front)
+
+Vercel 에서 옮긴 `www.peakda.com` 이다. `main` 에 올리면 GitHub Actions 가 이미지를 만들어 배포한다. 서버에서는 `deploy-gate.sh` 만 실행된다.
+
+처음 연결할 때는 아래 순서를 지킨다. DNS 보다 3 이 먼저 나가면 인증서 발급에 실패하고 재시도 간격이 점점 길어진다.
+
+1. 앱을 먼저 띄우고 서버 안에서 확인한다: `ssh peakda-prod 'docker exec peakda-caddy wget -qO- http://peakda-front:3000/map | head -c 300'`
+2. 가비아 DNS 의 `@`·`www`·`landing` 을 서버 IP 로 가는 A 레코드로 바꾼다
+3. `Caddyfile` 에 블록이 들어간 커밋을 운영 배포한다. `https://www.peakda.com/map` 이 열리는지 본다
+
+- Vercel 로 되돌리려면 DNS 를 원래 값으로 바꾼다: `@` 는 A `216.198.79.1`, `www`·`landing` 은 CNAME `c5a10da6d4d67f90.vercel-dns-017.com`
+- 앱이 서버에서 `api.peakda.com` 을 부른다. 컨테이너에서 이 주소가 닿지 않으면 화면은 떠도 명소·축제 상세가 열리지 않는다
 
 ### 관리자 화면 (peakda-admin)
 
