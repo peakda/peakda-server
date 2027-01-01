@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-oci-development
+  group: deploy-development
   cancel-in-progress: false
 
 permissions: {}
@@ -58,7 +58,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: oci-development
+    environment: development
     permissions:
       packages: read
     steps:
@@ -71,7 +71,7 @@ jobs:
           IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
         run: |
           if [ -z "$OCI_HOST" ] || [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
-            echo "oci-development 환경에 OCI_HOST, OCI_DEPLOY_SSH_KEY, OCI_SSH_KNOWN_HOSTS를 설정하세요."
+            echo "development 환경에 OCI_HOST, OCI_DEPLOY_SSH_KEY, OCI_SSH_KNOWN_HOSTS를 설정하세요."
             exit 1
           fi
           umask 077
